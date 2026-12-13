@@ -1,0 +1,2322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Leads &amp; Performance OS — 3D Design Desk</title>
+  <?!= include('Shared_Styles'); ?>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', sans-serif;
+      background: #F3F6FA;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .dd-wrap { max-width: 1140px; margin: 0 auto; padding: 16px; }
+    .dd-topbar {
+      background: #0F172A; color: #FFFFFF; border-radius: 12px;
+      padding: 11px 16px; display: flex; align-items: center; flex-wrap: wrap;
+      justify-content: space-between; gap: 10px 12px; margin-bottom: 14px;
+    }
+    .dd-brand { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
+    .dd-brand > :first-child { flex-shrink: 0; }
+    .dd-brand-divider { width: 1px; height: 26px; background: rgba(255, 255, 255, 0.16); flex-shrink: 0; }
+    .dd-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dd-sub { font-size: 11px; color: #94A3B8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dd-top-right { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+    .dd-tasks-pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px;
+      font-size: 11.5px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+      color: #E2E8F0; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 5px 12px; border-radius: 999px; cursor: pointer; font-family: inherit;
+      font-variant-numeric: tabular-nums; transition: background 0.15s, border-color 0.15s;
+    }
+    .dd-tasks-pill:hover { background: rgba(255, 255, 255, 0.18); }
+    .dd-tasks-pill.has-open {
+      background: #2563EB; border-color: #3B82F6; color: #FFFFFF;
+    }
+    .dd-tasks-pill.has-open:hover { background: #1D4ED8; }
+    .dd-sync-pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+      color: #CBD5E1; background: rgba(255, 255, 255, 0.08); padding: 5px 10px;
+      border-radius: 999px; flex-shrink: 0;
+    }
+    .dd-dot { width: 7px; height: 7px; border-radius: 50%; background: #22C55E; }
+    .dd-dot.syncing { background: #F59E0B; }
+
+    /* Urgency KPI Cards (Clean Borderless Semantic Sub-Labels) */
+    .dd-kpi-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px;
+    }
+    .dd-kpi {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
+      padding: 12px 14px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
+    }
+    .dd-kpi:hover { border-color: #93C5FD; }
+    .dd-kpi.active { border-color: #2563EB; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+    .dd-kpi-label { font-size: 11px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; }
+    .dd-kpi-val {
+      font-size: 25px; font-weight: 800; line-height: 1.15; margin-top: 2px;
+      font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+    }
+    .dd-kpi-sub {
+      margin-top: 3px; font-size: 12px; font-weight: 700;
+      font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 5px;
+    }
+
+    /* Toolbar & Grid */
+    .dd-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .dd-search {
+      flex: 1; min-width: 220px; height: 38px; border: 1px solid #CBD5E1;
+      border-radius: 10px; padding: 0 12px; font-size: 13px; font-family: inherit;
+      background: #FFFFFF; color: #0F172A;
+    }
+    .dd-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(335px, 1fr)); gap: 12px;
+    }
+    .dd-card {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
+      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    }
+    .dd-card.overdue { border-left: 4px solid #DC2626; }
+    .dd-card.revision { border-left: 4px solid #E11D48; }
+    .dd-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .dd-code { font-size: 11px; font-weight: 700; color: #2563EB; font-variant-numeric: tabular-nums; }
+    .dd-cust { font-size: 15px; font-weight: 700; color: #0F172A; margin-top: 2px; }
+    .dd-meta { font-size: 12px; color: #475569; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .dd-specs-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 9px; padding: 8px 10px;
+    }
+    .dd-spec-item span { display: block; font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; }
+    .dd-spec-item strong { font-size: 12px; color: #0F172A; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .dd-hw-strip { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .dd-hw-pill {
+      font-size: 11px; font-weight: 600; color: #334155; background: #F1F5F9;
+      border: 1px solid #E2E8F0; border-radius: 6px; padding: 2px 7px; font-variant-numeric: tabular-nums;
+    }
+    .dd-deliv-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .dd-deliv-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 700; color: #1D4ED8; background: #EFF6FF;
+      border: 1px solid #BFDBFE; border-radius: 7px; padding: 4px 8px; text-decoration: none;
+      cursor: pointer; font-family: inherit;
+    }
+    .dd-deliv-chip:hover { background: #DBEAFE; }
+    .dd-deliv-chip.vid {
+      color: #6D28D9; background: #F5F3FF; border-color: #DDD6FE;
+    }
+    .dd-deliv-chip.vid:hover { background: #EDE9FE; }
+    .dd-handover-box {
+      font-size: 12px; color: #334155; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
+      padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .dd-remarks-note {
+      font-size: 12px; color: #334155; background: #FFFBEB; border: 1px solid #FDE68A;
+      border-radius: 8px; padding: 7px 10px; margin-top: 8px;
+    }
+    .dd-actions { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; }
+    .dd-btn {
+      height: 36px; border-radius: 9px; font-size: 12px; font-weight: 700; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      cursor: pointer; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A;
+      text-decoration: none;
+    }
+    .dd-btn-primary { background: #2563EB; border-color: #2563EB; color: #FFFFFF; }
+    .dd-btn-primary:hover:not(:disabled) { background: #1D4ED8; }
+    .dd-btn:disabled { opacity: 0.68; cursor: not-allowed; pointer-events: none; }
+    .dd-btn-locked { background: #F1F5F9; border-color: #CBD5E1; color: #475569; cursor: default; }
+    .dd-spin {
+      width: 13px; height: 13px; border-radius: 50%;
+      border: 2px solid currentColor; border-top-color: transparent;
+      display: inline-block; flex-shrink: 0;
+      animation: ddSpinAnim 0.65s linear infinite;
+    }
+    @keyframes ddSpinAnim { to { transform: rotate(360deg); } }
+    .dd-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .dd-st-pending { background: #FEF3C7; color: #92400E; }
+    .dd-st-revision { background: #FFE4E6; color: #BE123C; border: 1px solid #FECDD3; }
+    .dd-st-progress { background: #DBEAFE; color: #1E40AF; }
+    .dd-st-review { background: #DCFCE7; color: #166534; }
+    .dd-st-approved { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
+    .dd-st-overdue { background: #FEE2E2; color: #991B1B; margin-left: 4px; }
+
+    /* Assigned Tasks Checklist Modal Items */
+    .dd-task-filter-bar { display: flex; gap: 6px; margin-bottom: 12px; }
+    .dd-task-tab {
+      height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid #CBD5E1; background: #F8FAFC; color: #475569; cursor: pointer; font-family: inherit;
+    }
+    .dd-task-tab.active { background: #0F172A; border-color: #0F172A; color: #FFFFFF; }
+    .dd-atask-card {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px;
+      padding: 12px; margin-bottom: 9px; display: flex; align-items: flex-start;
+      justify-content: space-between; gap: 10px;
+    }
+    .dd-atask-card.done { background: #F8FAFC; opacity: 0.78; }
+    .dd-atask-card.overdue { border-left: 4px solid #DC2626; }
+    .dd-pri-urgent, .dd-pri-high { background: #FEE2E2; color: #B91C1C; }
+    .dd-pri-medium { background: #FEF3C7; color: #92400E; }
+    .dd-pri-low { background: #F1F5F9; color: #475569; }
+
+    /* Site Modal Specs & Categorized Media Cards */
+    .dd-section-title {
+      font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase;
+      letter-spacing: 0.05em; margin: 14px 0 8px; display: flex; align-items: center; gap: 6px;
+    }
+    .dd-kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+    .dd-kv { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 10px; }
+    .dd-kv label { display: block; font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; }
+    .dd-kv div { font-size: 13px; font-weight: 700; color: #0F172A; margin-top: 2px; word-break: break-word; font-variant-numeric: tabular-nums; }
+    .dd-media-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; margin-top: 8px;
+    }
+    .dd-media-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 12px; font-weight: 600; color: #1E40AF; background: #EFF6FF;
+      border: 1px solid #BFDBFE; border-radius: 9px; padding: 8px 10px; text-decoration: none;
+    }
+    .dd-media-card.video-360 { background: #F5F3FF; border-color: #DDD6FE; color: #5B21B6; }
+
+    /* Multi-Slot Upload Box Styling */
+    .dd-slot-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 12px; }
+    .dd-slot-box { background: #F8FAFC; border: 1px dashed #94A3B8; border-radius: 10px; padding: 9px 11px; }
+    .dd-slot-box.video-slot { background: #FAF5FF; border-color: #C4B5FD; }
+    .dd-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .dd-slot-label { font-size: 12px; font-weight: 700; color: #0F172A; }
+    .dd-slot-existing { font-size: 11px; font-weight: 600; color: #2563EB; text-decoration: none; }
+    .dd-file-input { width: 100%; font-size: 12px; color: #334155; }
+
+    /* Non-Blocking Floating Background Upload Progress Pill */
+    .dd-upload-pill {
+      display: none; position: fixed; right: 18px; bottom: 18px; z-index: 9500;
+      width: 320px; max-width: calc(100vw - 32px);
+      background: #0F172A; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px; padding: 12px 14px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.32);
+    }
+    .dd-upload-pill.active { display: block; }
+    .dd-pill-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dd-pill-title { font-size: 12px; font-weight: 700; color: #F8FAFC; }
+    .dd-pill-pct { font-size: 12px; font-weight: 800; color: #60A5FA; font-variant-numeric: tabular-nums; }
+    .dd-pill-sub { font-size: 11px; color: #94A3B8; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dd-pill-track {
+      height: 5px; width: 100%; background: rgba(255,255,255,0.14);
+      border-radius: 999px; overflow: hidden; margin-top: 8px;
+    }
+    .dd-pill-fill {
+      height: 100%; width: 0%; background: #2563EB; border-radius: 999px; transition: width 0.2s ease;
+    }
+
+    /* Solid White Modal Overlay */
+    .s-modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; padding: 16px;
+    }
+    .s-modal-backdrop.open { display: flex !important; }
+    .s-modal-dialog {
+      background: #FFFFFF; border-radius: 14px; border: 1px solid #E2E8F0;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22); overflow: hidden;
+      animation: ddModalPop 0.14s ease-out;
+    }
+    @keyframes ddModalPop {
+      from { opacity: 0; transform: translateY(6px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 720px) {
+      .dd-topbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 9px;
+        padding: 10px 12px;
+      }
+      .dd-brand {
+        width: 100%;
+        gap: 10px;
+      }
+      .dd-brand-divider { display: none; }
+      .dd-title { font-size: 13.5px; white-space: normal; line-height: 1.25; }
+      .dd-sub { font-size: 11px; }
+      .dd-top-right {
+        width: 100%;
+        justify-content: space-between;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .dd-tasks-pill {
+        flex: 1 1 auto;
+        min-height: 34px;
+        font-size: 12px;
+      }
+      .dd-sync-pill {
+        min-height: 34px;
+        padding: 5px 12px;
+      }
+    }
+
+    .dd-mode-bar {
+      display: inline-flex; flex-wrap: wrap; gap: 6px;
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
+      padding: 4px; margin-bottom: 14px;
+    }
+    .dd-mode-btn {
+      min-height: 36px; padding: 0 14px; border: none; border-radius: 8px;
+      background: transparent; color: #475569; font-family: inherit;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .dd-mode-btn.active { background: #2563EB; color: #FFFFFF; }
+    .dd-mode-count {
+      font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.08); font-variant-numeric: tabular-nums;
+    }
+    .dd-mode-btn.active .dd-mode-count { background: rgba(255, 255, 255, 0.24); color: #FFFFFF; }
+
+    /* BOM Preparation Workspace */
+    .dd-bom-panel {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
+      padding: 16px;
+    }
+    .dd-bom-line {
+      display: grid; grid-template-columns: 2.2fr 0.9fr 1.4fr auto; gap: 8px;
+      align-items: end; padding: 9px; border: 1px solid #E2E8F0;
+      border-radius: 10px; background: #F8FAFC; margin-bottom: 8px;
+    }
+    .dd-bom-table-wrap {
+      width: 100%; overflow-x: auto; border: 1px solid #E2E8F0; border-radius: 10px;
+    }
+    .dd-bom-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    .dd-bom-table th {
+      background: #F8FAFC; color: #475569; font-size: 11px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.04em; padding: 10px 12px;
+      border-bottom: 1px solid #E2E8F0; white-space: nowrap;
+    }
+    .dd-bom-table td { padding: 10px 12px; border-bottom: 1px solid #E2E8F0; vertical-align: middle; }
+    .dd-bom-table tr:last-child td { border-bottom: none; }
+    .dd-bom-pills {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;
+    }
+    .dd-bom-pill {
+      height: 30px; padding: 0 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid #CBD5E1; background: #FFFFFF; color: #475569; cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums;
+    }
+    .dd-bom-pill:hover { border-color: #93C5FD; color: #0F172A; }
+    .dd-bom-pill.active { background: #0F172A; border-color: #0F172A; color: #FFFFFF; }
+    .dd-survey-drawer {
+      margin: 10px 0 12px; border: 1px solid #E2E8F0; border-radius: 10px; background: #F8FAFC;
+      overflow: hidden;
+    }
+    .dd-survey-drawer > summary {
+      padding: 9px 12px; font-size: 12px; font-weight: 800; color: #0F172A; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none;
+    }
+    .dd-survey-drawer > summary::-webkit-details-marker { display: none; }
+    .dd-survey-drawer-body { padding: 0 12px 12px; border-top: 1px solid #E2E8F0; background: #FFFFFF; }
+    .dd-survey-strip {
+      display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; background: #F8FAFC;
+      border-top: 1px solid #E2E8F0; font-size: 11.5px; color: #334155;
+    }
+
+    @media (max-width: 640px) {
+      .dd-wrap { padding: 10px; }
+      .dd-kpi-bar { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .dd-grid { grid-template-columns: 1fr; }
+      .dd-kv-grid { grid-template-columns: 1fr; }
+      .dd-mode-bar { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+      .dd-mode-btn { justify-content: center; padding: 0 8px; font-size: 12.5px; }
+      .dd-bom-line { grid-template-columns: 1fr 1fr; }
+      .dd-bom-line .dd-bom-mat { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="dd-wrap">
+    <!-- Compact Single-Row Topbar with Brand_Logo -->
+    <header class="dd-topbar">
+      <div class="dd-brand">
+        <?!= include('Brand_Logo'); ?>
+        <div class="dd-brand-divider" aria-hidden="true"></div>
+        <div style="min-width:0;">
+          <div class="dd-title">Leads &amp; Performance OS — 3D Design Desk</div>
+          <div class="dd-sub" id="ddUserSubtitle">3D Solar Layout, Shadow Analysis &amp; Sales Handover</div>
+        </div>
+      </div>
+      <div class="dd-top-right">
+        <button type="button" class="dd-tasks-pill" id="ddTasksPillBtn" onclick="ddOpenAssignedTasksModal()" title="View tasks assigned by Management">
+          <span>Tasks (<span id="ddOpenTasksCount">0</span>)</span>
+        </button>
+        <div class="dd-sync-pill" id="ddSyncStatus">
+          <span class="dd-dot" id="ddSyncDot"></span>
+          <span id="ddSyncText">Live Sync</span>
+        </div>
+        <button type="button" class="dd-tasks-pill" id="ddSignOutBtn" onclick="if (typeof window.kypasLogout === 'function') window.kypasLogout();" title="Sign out of 12-hour session">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- Centered Glassmorphic Segmented View Toggle -->
+    <div style="display:flex;justify-content:center;margin:4px 0 18px 0;">
+      <div class="dd-mode-bar" id="ddModeBar" role="tablist" style="display:inline-flex;align-items:center;gap:6px;padding:5px;border-radius:999px;background:rgba(255,255,255,0.74);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(226,232,240,0.9);box-shadow:0 8px 24px -6px rgba(15,23,42,0.08);">
+        <button type="button" class="dd-mode-btn active" data-mode="design" onclick="ddSwitchPortalMode('design')" style="border-radius:999px;">
+          📐 3D Design Desk <span class="dd-mode-count" id="ddModeCntDesign">0</span>
+        </button>
+        <button type="button" class="dd-mode-btn" data-mode="bom" onclick="ddSwitchPortalMode('bom')" style="border-radius:999px;">
+          📋 BOM Preparation <span class="dd-mode-count" id="ddModeCntBom">0</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="ddDesignView">
+
+    <!-- Urgency-Colored KPI Cards (Clean Borderless Semantic Sub-Labels) -->
+    <section class="dd-kpi-bar" id="ddKpiBar">
+      <div class="dd-kpi active" data-filter="ALL" onclick="ddSetFilter('ALL')">
+        <div class="dd-kpi-label">All Requests</div>
+        <div class="dd-kpi-val kpi-val-blue" id="ddKpiAll">0</div>
+        <div class="dd-kpi-sub"><span class="kpi-sub-blue">📐 Total Queue</span></div>
+      </div>
+      <div class="dd-kpi" data-filter="Pending" onclick="ddSetFilter('Pending')">
+        <div class="dd-kpi-label">Pending / Revision</div>
+        <div class="dd-kpi-val kpi-val-amber" id="ddKpiPending">0</div>
+        <div class="dd-kpi-sub"><span class="kpi-sub-amber">⏳ Action Needed</span></div>
+      </div>
+      <div class="dd-kpi" data-filter="In Progress" onclick="ddSetFilter('In Progress')">
+        <div class="dd-kpi-label">Modeling</div>
+        <div class="dd-kpi-val kpi-val-purple" id="ddKpiProgress">0</div>
+        <div class="dd-kpi-sub"><span class="kpi-sub-purple">🎨 Designing</span></div>
+      </div>
+      <div class="dd-kpi" data-filter="HANDED_OVER" onclick="ddSetFilter('HANDED_OVER')">
+        <div class="dd-kpi-label">Handed to Sales</div>
+        <div class="dd-kpi-val kpi-val-green" id="ddKpiHanded">0</div>
+        <div class="dd-kpi-sub"><span class="kpi-sub-green">✅ Ready for Review</span></div>
+      </div>
+    </section>
+
+    <!-- Search & Manual Refresh -->
+    <div class="dd-toolbar">
+      <input type="search" id="ddSearchInput" class="dd-search" placeholder="Search customer, lead code, location, roof/structure type, or Sales Exec..." oninput="ddRenderList()" />
+      <button type="button" class="dd-btn" style="padding:0 14px;" onclick="ddManualRefresh()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        Refresh
+      </button>
+    </div>
+
+    <!-- 3D Design Request Cards -->
+    <main class="dd-grid" id="ddCardGrid"></main>
+    </div>
+
+    <!-- BOM Preparation View (On-demand on first toggle) -->
+    <section id="ddBomView" style="display:none;">
+      <section class="dd-kpi-bar" id="ddBomKpiBar">
+        <div class="dd-kpi active" data-bom-kpi="ALL" onclick="ddSetBomQueueFilter('ALL')">
+          <div class="dd-kpi-label">All BOM Queue</div>
+          <div class="dd-kpi-val kpi-val-blue" id="ddBomKpiAll">0</div>
+          <div class="dd-kpi-sub"><span class="kpi-sub-blue" id="ddBomKpiAllSub">0 Pending + 0 BOMs</span></div>
+        </div>
+        <div class="dd-kpi" data-bom-kpi="WON_PROJECTS" onclick="ddSetBomQueueFilter('WON_PROJECTS')">
+          <div class="dd-kpi-label">Won Projects</div>
+          <div class="dd-kpi-val kpi-val-green" id="ddBomKpiWon">0</div>
+          <div class="dd-kpi-sub"><span class="kpi-sub-green" id="ddBomKpiWonSub">0 Need BOM</span></div>
+        </div>
+        <div class="dd-kpi" data-bom-kpi="SURVEY_READY" onclick="ddSetBomQueueFilter('SURVEY_READY')">
+          <div class="dd-kpi-label">Survey Ready</div>
+          <div class="dd-kpi-val kpi-val-amber" id="ddBomKpiSurvey">0</div>
+          <div class="dd-kpi-sub"><span class="kpi-sub-amber" id="ddBomKpiSurveySub">0 Need BOM</span></div>
+        </div>
+        <div class="dd-kpi" data-bom-kpi="PREPARED" onclick="ddSetBomQueueFilter('PREPARED')">
+          <div class="dd-kpi-label">Prepared BOMs</div>
+          <div class="dd-kpi-val kpi-val-purple" id="ddBomKpiPrepared">0</div>
+          <div class="dd-kpi-sub"><span class="kpi-sub-purple" id="ddBomKpiPreparedSub">0 Draft • 0 Submitted</span></div>
+        </div>
+      </section>
+
+      <div class="dd-bom-pills" id="ddBomPillsBar">
+        <button type="button" class="dd-bom-pill active" data-bom-cat="" onclick="ddSetBomStatusPill('')">All Statuses</button>
+        <button type="button" class="dd-bom-pill" data-bom-cat="READY" onclick="ddSetBomStatusPill('READY')">Ready to Draft</button>
+        <button type="button" class="dd-bom-pill" data-bom-cat="Draft" onclick="ddSetBomStatusPill('Draft')">Draft</button>
+        <button type="button" class="dd-bom-pill" data-bom-cat="Submitted" onclick="ddSetBomStatusPill('Submitted')">Submitted</button>
+        <button type="button" class="dd-bom-pill" data-bom-cat="In Procurement" onclick="ddSetBomStatusPill('In Procurement')">In Procurement</button>
+        <button type="button" class="dd-bom-pill" data-bom-cat="Completed" onclick="ddSetBomStatusPill('Completed')">Completed</button>
+      </div>
+
+      <div class="dd-toolbar">
+        <input type="search" id="ddBomSearchInput" class="dd-search"
+               placeholder="Search BOM code, project, lead, customer, brand, or structure..." oninput="ddRenderBomList()" />
+        <button type="button" class="dd-btn" style="padding:0 12px;" onclick="ddLoadBomWorkspace(true)">↻ Sync BOMs</button>
+        <button type="button" class="dd-btn dd-btn-primary" style="padding:0 14px;" onclick="ddOpenBomModal()">+ Prepare BOM</button>
+      </div>
+      <div class="dd-bom-panel" id="ddBomListMount">
+        <div style="text-align:center; padding:24px; color:#64748B; font-size:13px;">Loading BOM Preparation workspace...</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Non-Blocking Floating Background Upload Progress Pill -->
+  <div class="dd-upload-pill" id="ddUploadPill" role="status" aria-live="polite">
+    <div class="dd-pill-row">
+      <span class="dd-pill-title" id="ddPillTitle">Uploading 3D Design Package...</span>
+      <span class="dd-pill-pct" id="ddPillPct">0%</span>
+    </div>
+    <div class="dd-pill-sub" id="ddPillSub">Preparing direct Drive upload session...</div>
+    <div class="dd-pill-track"><div class="dd-pill-fill" id="ddPillBarFill"></div></div>
+  </div>
+
+  <!-- Solid White Modal 1: Site Specs, Roof Dimensions & Categorized Media -->
+  <div class="s-modal-backdrop" id="designSiteModal" onclick="if(event.target===this) ddCloseModal('designSiteModal')">
+    <div class="s-modal-dialog" style="max-width:640px; width:100%;">
+      <div class="s-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #E2E8F0; padding:14px 16px;">
+        <div>
+          <div style="font-size:15px; font-weight:700; color:#0F172A;" id="dsModalTitle">Site Survey &amp; Roof Specs</div>
+          <div style="font-size:12px; color:#64748B;" id="dsModalSub">Structural heights, GPS pin &amp; 360° site media</div>
+        </div>
+        <button type="button" class="dd-btn" style="width:32px; height:32px; padding:0;" onclick="ddCloseModal('designSiteModal')">✕</button>
+      </div>
+      <div class="s-modal-body" style="padding:16px; max-height:78vh; overflow-y:auto;" id="dsModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Solid White Modal 2: Upload 3D Design Package (3 PDFs/Images + 1 CAD Walkthrough Video) -->
+  <div class="s-modal-backdrop" id="designUploadModal" onclick="if(event.target===this) ddCloseModal('designUploadModal')">
+    <div class="s-modal-dialog" style="max-width:560px; width:100%;">
+      <div class="s-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #E2E8F0; padding:14px 16px;">
+        <div>
+          <div style="font-size:15px; font-weight:700; color:#0F172A;" id="duModalTitle">Upload 3D Design Package &amp; Handover</div>
+          <div style="font-size:12px; color:#64748B;" id="duModalSub">Attach up to 3 PDF/Image sheets + 1 CAD Walkthrough Video</div>
+        </div>
+        <button type="button" class="dd-btn" style="width:32px; height:32px; padding:0;" onclick="ddCloseModal('designUploadModal')">✕</button>
+      </div>
+      <form id="designUploadForm" onsubmit="ddSubmitHandover(event)" style="padding:16px; max-height:80vh; overflow-y:auto;">
+        <input type="hidden" id="duTaskId" />
+        <input type="hidden" id="duLeadCode" />
+        <input type="hidden" id="duCustomerName" />
+
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Handover Status</label>
+          <select id="duStatus" class="dd-search" style="width:100%;">
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress (Modeling 3D Layout)</option>
+            <option value="Ready for Review" selected>Ready for Review — Handover to Sales Person</option>
+          </select>
+        </div>
+
+        <div style="font-size:11px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px;">
+          3D Design Sheets (Up to 3 PDF / Image Files)
+        </div>
+        <div class="dd-slot-grid">
+          <div class="dd-slot-box">
+            <div class="dd-slot-head">
+              <span class="dd-slot-label">📄 PDF / Image Sheet 1 (3D Layout / SLD)</span>
+              <span id="duExistingFile1"></span>
+            </div>
+            <input type="file" id="duPdfFile1" class="dd-file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" />
+          </div>
+
+          <div class="dd-slot-box">
+            <div class="dd-slot-head">
+              <span class="dd-slot-label">📄 PDF / Image Sheet 2 (Shadow / Elevation)</span>
+              <span id="duExistingFile2"></span>
+            </div>
+            <input type="file" id="duPdfFile2" class="dd-file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" />
+          </div>
+
+          <div class="dd-slot-box">
+            <div class="dd-slot-head">
+              <span class="dd-slot-label">📄 PDF / Image Sheet 3 (Structure / BOM)</span>
+              <span id="duExistingFile3"></span>
+            </div>
+            <input type="file" id="duPdfFile3" class="dd-file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" />
+          </div>
+        </div>
+
+        <div style="font-size:11px; font-weight:800; color:#5B21B6; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px;">
+          CAD Design Walkthrough Video (Max 38 MB)
+        </div>
+        <div class="dd-slot-box video-slot" style="margin-bottom:12px;">
+          <div class="dd-slot-head">
+            <span class="dd-slot-label">🎬 CAD Design Video (MP4 / MOV / WebM)</span>
+            <span id="duExistingVideo"></span>
+          </div>
+          <input type="file" id="duVideoFile" class="dd-file-input" accept="video/mp4,video/quicktime,video/webm,video/*" />
+          <div style="font-size:11px; color:#6D28D9; margin-top:4px;">Direct resumable Drive upload (~4–8s for 25–30 MB). MP4 (H.264) plays natively on all devices.</div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Or Paste External 3D Folder / Simulation Link (Optional)</label>
+          <input type="url" id="duExternalUrl" class="dd-search" style="width:100%;" placeholder="https://drive.google.com/..." />
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">3D Layout &amp; Shading Notes for Sales</label>
+          <textarea id="duRemarks" rows="3" style="width:100%; border:1px solid #CBD5E1; border-radius:10px; padding:8px 10px; font-size:13px; font-family:inherit;" placeholder="e.g., 10x 550Wp panels south-facing at 15° tilt, elevated HDG structure (8ft) clears parapet shadow."></textarea>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="dd-btn" style="padding:0 14px;" onclick="ddCloseModal('designUploadModal')">Cancel</button>
+          <button type="submit" id="duSubmitBtn" class="dd-btn dd-btn-primary" style="padding:0 16px;">Upload &amp; Handover</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Solid White Modal 3: Universal Assigned Tasks Checklist -->
+  <div class="s-modal-backdrop" id="designAssignedTasksModal" onclick="if(event.target===this) ddCloseModal('designAssignedTasksModal')">
+    <div class="s-modal-dialog" style="max-width:580px; width:100%;">
+      <div class="s-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #E2E8F0; padding:14px 16px;">
+        <div>
+          <div style="font-size:15px; font-weight:700; color:#0F172A;">Assigned Tasks Checklist</div>
+          <div style="font-size:12px; color:#64748B;">Action items assigned by Management (separate from 3D Design SLA queue)</div>
+        </div>
+        <button type="button" class="dd-btn" style="width:32px; height:32px; padding:0;" onclick="ddCloseModal('designAssignedTasksModal')">✕</button>
+      </div>
+      <div class="s-modal-body" style="padding:16px; max-height:78vh; overflow-y:auto;">
+        <div class="dd-task-filter-bar">
+          <button type="button" class="dd-task-tab active" data-atask-tab="OPEN" onclick="ddSetAssignedTaskTab('OPEN')">Open Tasks</button>
+          <button type="button" class="dd-task-tab" data-atask-tab="ALL" onclick="ddSetAssignedTaskTab('ALL')">All Tasks</button>
+        </div>
+        <div id="ddAssignedTasksBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Solid White Modal 4: BOM Preparation & Revision -->
+  <div class="s-modal-backdrop" id="designBomModal" onclick="if(event.target===this) ddCloseModal('designBomModal')">
+    <div class="s-modal-dialog" style="max-width:740px; width:100%;">
+      <div class="s-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #E2E8F0; padding:14px 16px;">
+        <div>
+          <div style="font-size:15px; font-weight:700; color:#0F172A;" id="dbmModalTitle">Prepare Project BOM</div>
+          <div style="font-size:12px; color:#64748B;" id="dbmModalSub">Auto-draft from kit templates or customize SKUs before submitting to Procurement</div>
+        </div>
+        <button type="button" class="dd-btn" style="width:32px; height:32px; padding:0;" onclick="ddCloseModal('designBomModal')">✕</button>
+      </div>
+      <form id="designBomForm" onsubmit="ddSaveBomForm(event, false)" style="padding:16px; max-height:80vh; overflow-y:auto;">
+        <input type="hidden" id="dbmEditId" />
+        <div class="dd-kv-grid">
+          <div style="grid-column:1/-1;">
+            <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Project / Eligible Lead *</label>
+            <select id="dbmCandidateSelect" class="dd-search" style="width:100%;" required onchange="ddOnBomCandidateChange()"></select>
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">System Capacity (kW) &amp; Phase</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" step="0.01" min="0" id="dbmCapacityKw" class="dd-search" style="min-width:0; flex:1;" placeholder="e.g. 5" />
+              <select id="dbmPhaseType" class="dd-search" style="min-width:0; flex:1;">
+                <option value="Single Phase">1-Phase</option>
+                <option value="Three Phase">3-Phase</option>
+              </select>
+              <button type="button" id="dbmAutoDraftBtn" class="dd-btn" style="padding:0 10px; flex-shrink:0;" onclick="ddAutoDraftBom()">Auto-Draft</button>
+            </div>
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Engineering / Site Notes</label>
+            <input type="text" id="dbmDesignNotes" class="dd-search" style="width:100%; min-width:0;" placeholder="Roof type, cable run, earthing notes..." />
+          </div>
+        </div>
+
+        <details class="dd-survey-drawer" id="dbmSurveyDrawer">
+          <summary>
+            <span>📐 Sales Site Survey Specs &amp; Site Media (Reference for Add / Deduct)</span>
+            <span style="font-size:11px; color:#2563EB; font-weight:700;">Expand / Collapse ▾</span>
+          </summary>
+          <div class="dd-survey-strip" id="dbmSurveyStrip">Select a project or lead to inspect site survey specs.</div>
+          <div class="dd-survey-drawer-body" id="dbmSurveyDrawerBody"></div>
+        </details>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0 8px;">
+          <span style="font-size:12px; font-weight:800; color:#334155; text-transform:uppercase; letter-spacing:0.04em;">BOM Material Line Items</span>
+          <button type="button" class="dd-btn" style="height:30px; padding:0 10px; font-size:11.5px;" onclick="ddAddBomLine()">+ Add SKU</button>
+        </div>
+        <div id="dbmItemsContainer"></div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:14px; padding-top:12px; border-top:1px solid #E2E8F0;">
+          <button type="button" class="dd-btn" style="padding:0 14px;" onclick="ddCloseModal('designBomModal')">Cancel</button>
+          <button type="submit" id="dbmSaveDraftBtn" class="dd-btn" style="padding:0 14px;">Save Draft</button>
+          <button type="button" id="dbmSubmitProcBtn" class="dd-btn dd-btn-primary" style="padding:0 16px;" onclick="ddSaveBomForm(null, true)">Save &amp; Submit to Procurement</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>window.__KYPAS_INIT__ = <?!= INIT_JSON ?> || {};</script>
+  <script>
+    (function () {
+      var init = window.__KYPAS_INIT__ || {};
+      var userObj = init.user || init.currentUser || {};
+      var initialData = init.data || init.payload || init || {};
+      var initialAssigned = Array.isArray(initialData.assignedTasks) ? initialData.assignedTasks : [];
+      var initialOpenCount = typeof initialData.openAssignedTasksCount === 'number'
+        ? initialData.openAssignedTasksCount
+        : initialAssigned.filter(function (x) { return !x.is_completed && String(x.status || '').toLowerCase() !== 'completed'; }).length;
+
+      var ddState = {
+        empId: String(userObj.id || init.empId || '').trim(),
+        empName: String(userObj.full_name || init.empName || '3D Design Specialist').trim(),
+        role: 'design',
+        portalMode: 'design',
+        filter: 'ALL',
+        assignedTaskTab: 'OPEN',
+        versionToken: String(initialData.versionToken || ''),
+        kpis: initialData.kpis || { total: 0, pending: 0, inProgress: 0, handedOver: 0 },
+        tasks: Array.isArray(initialData.tasks) ? initialData.tasks : [],
+        assignedTasks: initialAssigned,
+        openAssignedTasksCount: initialOpenCount,
+        bomLoaded: false,
+        bomLoading: false,
+        bomQueueFilter: 'ALL',
+        bomStatusPill: '',
+        bomMaterials: [],
+        bomHeaders: [],
+        bomItems: [],
+        bomCandidates: [],
+        bomModalLines: [],
+        isUploading: false,
+        pollTimer: null
+      };
+
+      function ddGetSessionToken() {
+        if (typeof window.kypasGetSessionToken === 'function') {
+          return String(window.kypasGetSessionToken() || '');
+        }
+        return init.sessionToken ? String(init.sessionToken) : '';
+      }
+
+      function ddHandleAuthGuard(errOrRes) {
+        var msg = typeof errOrRes === 'string'
+          ? errOrRes
+          : ((errOrRes && (errOrRes.error || errOrRes.message)) || '');
+        if (msg && typeof window.kypasHandleAuthError === 'function') {
+          return window.kypasHandleAuthError(msg);
+        }
+        return false;
+      }
+
+      function ddEscapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function ddExtractDriveFileId(url) {
+        var s = String(url || '').trim();
+        if (!s) return '';
+        var m1 = s.match(/\/d\/([a-zA-Z0-9_-]{15,})/);
+        if (m1 && m1[1]) return m1[1];
+        var m2 = s.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+        if (m2 && m2[1]) return m2[1];
+        return '';
+      }
+
+      window.kypasIsUserBusy = function () {
+        if (ddState.isUploading || window.__KYPAS_UPLOADING__ === true) return true;
+        if (document.querySelector('.s-modal-backdrop.open, .modal-backdrop.open')) return true;
+        var active = document.activeElement;
+        if (active && active !== document.body) {
+          var tag = String(active.tagName || '').toUpperCase();
+          if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || active.isContentEditable) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      window.kypasTeardownPortal = function () {
+        if (ddState.pollTimer) {
+          clearInterval(ddState.pollTimer);
+          ddState.pollTimer = null;
+        }
+      };
+
+      function ddOpenModal(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.add('open');
+      }
+
+      function ddCloseModal(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+      }
+      window.ddCloseModal = ddCloseModal;
+
+      function ddUpdatePill(visible, title, sub, pct, isError) {
+        var pill = document.getElementById('ddUploadPill');
+        if (!pill) return;
+        if (!visible) {
+          pill.classList.remove('active');
+          return;
+        }
+        pill.classList.add('active');
+        document.getElementById('ddPillTitle').textContent = title || 'Uploading...';
+        document.getElementById('ddPillSub').textContent = sub || '';
+        var pctEl = document.getElementById('ddPillPct');
+        var fillEl = document.getElementById('ddPillBarFill');
+        pctEl.textContent = (typeof pct === 'number' ? Math.round(pct) + '%' : '');
+        pctEl.style.color = isError ? '#FCA5A5' : '#60A5FA';
+        fillEl.style.width = (typeof pct === 'number' ? Math.max(4, Math.min(100, pct)) : 100) + '%';
+        fillEl.style.background = isError ? '#EF4444' : '#2563EB';
+      }
+
+      function ddSetSyncStatus(text, isBusy) {
+        var txtEl = document.getElementById('ddSyncText');
+        var dotEl = document.getElementById('ddSyncDot');
+        if (txtEl) txtEl.textContent = text;
+        if (dotEl) {
+          if (isBusy) dotEl.classList.add('syncing');
+          else dotEl.classList.remove('syncing');
+        }
+      }
+
+      function ddRenderAssignedTasksBadge() {
+        var countEl = document.getElementById('ddOpenTasksCount');
+        var btnEl = document.getElementById('ddTasksPillBtn');
+        var openCnt = typeof ddState.openAssignedTasksCount === 'number'
+          ? ddState.openAssignedTasksCount
+          : ddState.assignedTasks.filter(function (t) { return !t.is_completed; }).length;
+        if (countEl) countEl.textContent = String(openCnt);
+        if (btnEl) {
+          if (openCnt > 0) btnEl.classList.add('has-open');
+          else btnEl.classList.remove('has-open');
+        }
+      }
+
+      window.ddOpenAssignedTasksModal = function () {
+        ddRenderAssignedTasksModal();
+        ddOpenModal('designAssignedTasksModal');
+      };
+
+      window.ddSetAssignedTaskTab = function (tabKey) {
+        ddState.assignedTaskTab = tabKey || 'OPEN';
+        var tabs = document.querySelectorAll('#designAssignedTasksModal .dd-task-tab');
+        for (var i = 0; i < tabs.length; i++) {
+          if (tabs[i].getAttribute('data-atask-tab') === ddState.assignedTaskTab) {
+            tabs[i].classList.add('active');
+          } else {
+            tabs[i].classList.remove('active');
+          }
+        }
+        ddRenderAssignedTasksModal();
+      };
+
+      function ddRenderAssignedTasksModal() {
+        var body = document.getElementById('ddAssignedTasksBody');
+        if (!body) return;
+        var list = ddState.assignedTasks || [];
+        var filtered = ddState.assignedTaskTab === 'OPEN'
+          ? list.filter(function (t) { return !t.is_completed && String(t.status || '').toLowerCase() !== 'completed'; })
+          : list;
+
+        if (!filtered.length) {
+          body.innerHTML =
+            '<div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:22px; text-align:center; color:#64748B;">' +
+              '<div style="font-size:14px; font-weight:700; color:#0F172A; margin-bottom:4px;">' +
+                (ddState.assignedTaskTab === 'OPEN' ? 'All assigned tasks completed' : 'No assigned tasks yet') +
+              '</div>' +
+              '<div style="font-size:12px;">Tasks assigned to you by Management will appear here.</div>' +
+            '</div>';
+          return;
+        }
+
+        body.innerHTML = filtered.map(function (t) {
+          var isDone = Boolean(t.is_completed) || String(t.status || '').toLowerCase() === 'completed';
+          var priLower = String(t.priority || 'medium').toLowerCase();
+          var priCls = 'dd-pri-medium';
+          if (priLower === 'urgent' || priLower === 'high') priCls = 'dd-pri-high';
+          else if (priLower === 'low') priCls = 'dd-pri-low';
+
+          var cardCls = 'dd-atask-card' + (isDone ? ' done' : '') + (!isDone && t.is_overdue ? ' overdue' : '');
+          var leadChip = t.lead_code
+            ? '<span class="dd-hw-pill" style="color:#1D4ED8; background:#EFF6FF; border-color:#BFDBFE;">Lead: ' +
+                ddEscapeHtml(t.lead_code + (t.customer_name ? ' • ' + t.customer_name : '')) +
+              '</span>'
+            : '';
+          var dueChip = t.due_at
+            ? '<span class="dd-hw-pill" style="' + (!isDone && t.is_overdue ? 'color:#B91C1C; background:#FEE2E2; border-color:#FECACA;' : '') + '">' +
+                'Due: ' + ddEscapeHtml(t.due_at) +
+              '</span>'
+            : '';
+
+          var nextStatus = isDone ? 'Pending' : 'Completed';
+          var btnLabel = isDone ? '↺ Reopen' : '✓ Mark Done';
+          var btnCls = isDone ? 'dd-btn' : 'dd-btn dd-btn-primary';
+
+          return (
+            '<div class="' + cardCls + '">' +
+              '<div style="min-width:0; flex:1;">' +
+                '<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">' +
+                  '<span class="dd-badge ' + priCls + '">' + ddEscapeHtml(t.priority || 'Medium') + '</span>' +
+                  '<span class="dd-badge dd-st-progress">' + ddEscapeHtml(t.task_type || 'General') + '</span>' +
+                  '<span class="dd-badge ' + (isDone ? 'dd-st-review' : 'dd-st-pending') + '">' + ddEscapeHtml(t.status || 'Pending') + '</span>' +
+                '</div>' +
+                '<div style="font-size:14px; font-weight:700; color:#0F172A;' + (isDone ? ' text-decoration:line-through;' : '') + '">' +
+                  ddEscapeHtml(t.task_title || 'Assigned Task') +
+                '</div>' +
+                '<div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;">' +
+                  leadChip +
+                  dueChip +
+                  '<span class="dd-hw-pill">By: ' + ddEscapeHtml(t.assigned_by_name || 'Management') + '</span>' +
+                '</div>' +
+                (t.remarks ? '<div style="font-size:12px; color:#475569; margin-top:6px;">' + ddEscapeHtml(t.remarks) + '</div>' : '') +
+              '</div>' +
+              '<div style="flex-shrink:0;">' +
+                '<button type="button" class="' + btnCls + '" style="height:32px; padding:0 11px; font-size:11.5px;" onclick="ddToggleAssignedTask(\'' + ddEscapeHtml(t.id) + '\', \'' + nextStatus + '\')">' +
+                  btnLabel +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      window.ddToggleAssignedTask = function (taskId, nextStatus) {
+        if (!taskId) return;
+        var target = null;
+        for (var i = 0; i < ddState.assignedTasks.length; i++) {
+          if (String(ddState.assignedTasks[i].id) === String(taskId)) {
+            target = ddState.assignedTasks[i];
+            break;
+          }
+        }
+        var prevStatus = target ? target.status : 'Pending';
+        var prevCompleted = target ? target.is_completed : false;
+
+        if (target) {
+          target.status = nextStatus;
+          target.is_completed = (nextStatus === 'Completed');
+        }
+        ddState.openAssignedTasksCount = ddState.assignedTasks.filter(function (x) {
+          return !x.is_completed && String(x.status || '').toLowerCase() !== 'completed';
+        }).length;
+        ddRenderAssignedTasksBadge();
+        ddRenderAssignedTasksModal();
+
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (!res || !res.success) {
+              if (ddHandleAuthGuard(res)) return;
+              if (target) {
+                target.status = prevStatus;
+                target.is_completed = prevCompleted;
+              }
+              ddState.openAssignedTasksCount = ddState.assignedTasks.filter(function (x) { return !x.is_completed; }).length;
+              ddRenderAssignedTasksBadge();
+              ddRenderAssignedTasksModal();
+              alert((res && res.error) || 'Could not update task status.');
+              return;
+            }
+            if (res.versionToken) ddState.versionToken = String(res.versionToken);
+            if (Array.isArray(res.assignedTasks)) {
+              ddState.assignedTasks = res.assignedTasks;
+            }
+            if (typeof res.openAssignedTasksCount === 'number') {
+              ddState.openAssignedTasksCount = res.openAssignedTasksCount;
+            }
+            ddRenderAssignedTasksBadge();
+            ddRenderAssignedTasksModal();
+          })
+          .withFailureHandler(function (err) {
+            if (ddHandleAuthGuard(err)) return;
+            if (target) {
+              target.status = prevStatus;
+              target.is_completed = prevCompleted;
+            }
+            ddState.openAssignedTasksCount = ddState.assignedTasks.filter(function (x) { return !x.is_completed; }).length;
+            ddRenderAssignedTasksBadge();
+            ddRenderAssignedTasksModal();
+            alert(err && err.message ? err.message : String(err));
+          })
+          .updateEngineeringAssignedTaskStatus(taskId, nextStatus, '', ddState.empId, ddGetSessionToken());
+      };
+
+      function ddRenderKpis() {
+        var k = ddState.kpis || {};
+        document.getElementById('ddKpiAll').textContent = k.total || 0;
+        document.getElementById('ddKpiPending').textContent = k.pending || 0;
+        document.getElementById('ddKpiProgress').textContent = k.inProgress || 0;
+        document.getElementById('ddKpiHanded').textContent = k.handedOver || 0;
+
+        var cards = document.querySelectorAll('#ddKpiBar .dd-kpi');
+        for (var i = 0; i < cards.length; i++) {
+          var f = cards[i].getAttribute('data-filter');
+          if (f === ddState.filter) cards[i].classList.add('active');
+          else cards[i].classList.remove('active');
+        }
+      }
+
+      window.ddSetFilter = function (filterKey) {
+        ddState.filter = filterKey || 'ALL';
+        ddRenderKpis();
+        ddRenderList();
+      };
+
+      function ddFormatDelayedDays(ageHours) {
+        var hrs = Math.max(0, Number(ageHours) || 24);
+        var days = Math.floor(hrs / 24);
+        if (days < 1) return hrs + 'h Delayed';
+        return days + (days === 1 ? ' Day Delayed' : ' Days Delayed');
+      }
+
+      function ddGetStatusBadgeHtml(task) {
+        var st = String(task.status || 'Pending');
+        var cls = 'dd-st-pending';
+        if (st === 'Revision Requested') cls = 'dd-st-revision';
+        else if (st === 'In Progress') cls = 'dd-st-progress';
+        else if (st === 'Ready for Review') cls = 'dd-st-review';
+        else if (st === 'Approved') cls = 'dd-st-approved';
+
+        var html = '<span class="dd-badge ' + cls + '">' + ddEscapeHtml(st) + '</span>';
+        if (task.is_overdue) {
+          var exactHrs = task.age_hours || 24;
+          html += '<span class="dd-badge dd-st-overdue" title="' + ddEscapeHtml(exactHrs) + ' hours delayed">' +
+            ddEscapeHtml(ddFormatDelayedDays(exactHrs)) +
+          '</span>';
+        }
+        return html;
+      }
+
+      function ddBuildDeliverablesHtml(task) {
+        var deliv = task.deliverables || { files: [], video: null };
+        var files = Array.isArray(deliv.files) ? deliv.files : [];
+        var video = deliv.video && deliv.video.url ? deliv.video : null;
+
+        if (!files.length && !video && !task.external_url) return '';
+
+        var chips = [];
+        files.forEach(function (f, idx) {
+          if (!f || !f.url) return;
+          var label = 'PDF Sheet ' + (idx + 1);
+          chips.push(
+            '<a class="dd-deliv-chip" href="' + ddEscapeHtml(f.url) + '" target="_blank" rel="noopener" title="' + ddEscapeHtml(f.name || label) + '">' +
+              '📄 ' + ddEscapeHtml(label) +
+            '</a>'
+          );
+        });
+
+        if (!files.length && task.external_url && !video) {
+          chips.push(
+            '<a class="dd-deliv-chip" href="' + ddEscapeHtml(task.external_url) + '" target="_blank" rel="noopener">' +
+              '📄 PDF Sheet 1' +
+            '</a>'
+          );
+        }
+
+        if (video) {
+          var vidId = video.fileId || ddExtractDriveFileId(video.url);
+          var directVidUrl = vidId
+            ? ('https://drive.google.com/file/d/' + encodeURIComponent(vidId) + '/view?usp=drivesdk')
+            : video.url;
+          chips.push(
+            '<a class="dd-deliv-chip vid" href="' + ddEscapeHtml(directVidUrl) + '" target="_blank" rel="noopener">' +
+              '🎬 Open 3D Video' +
+            '</a>'
+          );
+        }
+
+        return '<div class="dd-deliv-pills">' + chips.join('') + '</div>';
+      }
+
+      function ddRenderList() {
+        var grid = document.getElementById('ddCardGrid');
+        if (!grid) return;
+        var q = String((document.getElementById('ddSearchInput') || {}).value || '').trim().toLowerCase();
+
+        var filtered = ddState.tasks.filter(function (t) {
+          var st = String(t.status || 'Pending');
+          if (ddState.filter === 'Pending' && st !== 'Pending' && st !== 'Revision Requested') return false;
+          if (ddState.filter === 'In Progress' && st !== 'In Progress') return false;
+          if (ddState.filter === 'HANDED_OVER' && st !== 'Ready for Review' && st !== 'Approved') return false;
+
+          if (!q) return true;
+          var ld = t.lead || {};
+          var srv = t.latestSurvey || {};
+          var hay = [
+            t.lead_code, ld.customer_name, ld.location, ld.mobile_number,
+            t.sales_exec_name, srv.roof_structure, srv.structure_type, srv.panel_brand
+          ].join(' ').toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+
+        if (!filtered.length) {
+          grid.innerHTML =
+            '<div style="grid-column:1/-1; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:28px; text-align:center; color:#64748B;">' +
+              '<div style="font-size:15px; font-weight:700; color:#0F172A; margin-bottom:4px;">No 3D Design requests match this filter</div>' +
+              '<div style="font-size:12px;">Switch KPI tabs above or clear your search query.</div>' +
+            '</div>';
+          return;
+        }
+
+        grid.innerHTML = filtered.map(function (t) {
+          var ld = t.lead || {};
+          var srv = t.latestSurvey || {};
+          var kwText = (srv.recommended_kw || ld.system_capacity_kw || 'TBD') + ' kW';
+          var roofText = srv.roof_structure || '—';
+          var structText = srv.structure_type || '—';
+
+          var hwPills = [];
+          if (srv.structure_height) hwPills.push('Struct Ht: ' + srv.structure_height);
+          if (srv.building_height) hwPills.push('Bldg Ht: ' + srv.building_height);
+          if (srv.panel_brand) hwPills.push('Panel: ' + srv.panel_brand);
+
+          var cardCls = 'dd-card' +
+            (t.is_overdue ? ' overdue' : '') +
+            (t.status === 'Revision Requested' ? ' revision' : '');
+
+          var actionBtnHtml = t.is_approved
+            ? '<button type="button" class="dd-btn dd-btn-locked" disabled>✓ Approved by Sales</button>'
+            : '<button type="button" class="dd-btn dd-btn-primary" onclick="ddOpenUploadModal(\'' + ddEscapeHtml(t.id) + '\')">' +
+                (t.status === 'Revision Requested' ? '↻ Re-Upload Revision' : (t.is_handed_over ? '✎ Update Package' : '⬆ Upload & Handover')) +
+              '</button>';
+
+          var remarksHtml = t.remarks
+            ? '<div class="dd-remarks-note"><strong>Note:</strong> ' + ddEscapeHtml(t.remarks) + '</div>'
+            : '';
+
+          return (
+            '<article class="' + cardCls + '" data-task-id="' + ddEscapeHtml(t.id) + '">' +
+              '<div>' +
+                '<div class="dd-card-head">' +
+                  '<div style="min-width:0;">' +
+                    '<div class="dd-code">' + ddEscapeHtml(t.lead_code) + '</div>' +
+                    '<div class="dd-cust">' + ddEscapeHtml(ld.customer_name || 'Customer') + '</div>' +
+                    '<div class="dd-meta">' + ddEscapeHtml(ld.location || 'Location N/A') + (ld.mobile_number ? ' • ' + ddEscapeHtml(ld.mobile_number) : '') + '</div>' +
+                  '</div>' +
+                  '<div>' + ddGetStatusBadgeHtml(t) + '</div>' +
+                '</div>' +
+
+                '<div class="dd-specs-strip" style="margin-top:10px;">' +
+                  '<div class="dd-spec-item"><span>Capacity</span><strong>' + ddEscapeHtml(kwText) + '</strong></div>' +
+                  '<div class="dd-spec-item"><span>Roof Type</span><strong>' + ddEscapeHtml(roofText) + '</strong></div>' +
+                  '<div class="dd-spec-item"><span>Structure</span><strong>' + ddEscapeHtml(structText) + '</strong></div>' +
+                '</div>' +
+
+                (hwPills.length ? '<div class="dd-hw-strip">' + hwPills.map(function (p) { return '<span class="dd-hw-pill">' + ddEscapeHtml(p) + '</span>'; }).join('') + '</div>' : '') +
+                ddBuildDeliverablesHtml(t) +
+                remarksHtml +
+              '</div>' +
+
+              '<div>' +
+                '<div class="dd-handover-box" style="margin-bottom:8px;">' +
+                  '<span>Sales: <strong>' + ddEscapeHtml(t.sales_exec_name || 'Sales Exec') + '</strong></span>' +
+                  '<span style="color:#64748B;">' + ddEscapeHtml(t.created_at ? t.created_at.substring(0, 16) : '') + '</span>' +
+                '</div>' +
+                '<div class="dd-actions">' +
+                  '<button type="button" class="dd-btn" onclick="ddOpenSiteModal(\'' + ddEscapeHtml(t.id) + '\')">📐 Site Specs &amp; Media</button>' +
+                  actionBtnHtml +
+                '</div>' +
+                '<div style="margin-top:6px;">' +
+                  '<button type="button" class="dd-btn" style="width:100%; height:32px; font-size:11.5px; color:#1D4ED8; border-color:#BFDBFE; background:#EFF6FF;" ' +
+                    'onclick="ddQuickBomForLead(\'' + ddEscapeHtml(t.lead_id || '') + '\', \'' + ddEscapeHtml(t.lead_code || '') + '\', \'' + ddEscapeHtml(srv.recommended_kw || ld.system_capacity_kw || '') + '\')">' +
+                    '📋 Prepare / Edit BOM' +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+      }
+      window.ddRenderList = ddRenderList;
+
+      function ddFindTask(taskId) {
+        for (var i = 0; i < ddState.tasks.length; i++) {
+          if (String(ddState.tasks[i].id) === String(taskId)) return ddState.tasks[i];
+        }
+        return null;
+      }
+
+      window.ddOpenSiteModal = function (taskId) {
+        var t = ddFindTask(taskId);
+        if (!t) return;
+        var ld = t.lead || {};
+        var srv = t.latestSurvey || {};
+
+        document.getElementById('dsModalTitle').textContent = (t.lead_code || '') + ' — ' + (ld.customer_name || 'Site Specs');
+        document.getElementById('dsModalSub').textContent = (ld.location || '') + (srv.surveyor_name ? ' • Surveyed by ' + srv.surveyor_name : '');
+
+        var kvItems = [
+          ['Recommended Capacity', (srv.recommended_kw || ld.system_capacity_kw || '—') + ' kW'],
+          ['System & Phase', [srv.system_type, srv.connection_phase].filter(Boolean).join(' • ') || '—'],
+          ['Roof Structure', srv.roof_structure || '—'],
+          ['Mounting Structure', srv.structure_type || '—'],
+          ['Structure Height', srv.structure_height || '—'],
+          ['Building Height', srv.building_height || '—'],
+          ['Panel Brand', srv.panel_brand || '—'],
+          ['Inverter Brand', srv.inverter_brand || '—'],
+          ['Cable Lengths', srv.cables_required || '—'],
+          ['Site Address', ld.address || ld.location || '—']
+        ];
+
+        var mediaCards = [];
+        if (srv.maps_location_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.maps_location_url) + '" target="_blank" rel="noopener"><span>📍 Google Maps Pin</span><span>↗</span></a>');
+        }
+        if (srv.dimensions_photo_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.dimensions_photo_url) + '" target="_blank" rel="noopener"><span>📏 Roof Dimensions</span><span>↗</span></a>');
+        }
+        if (srv.inverter_photo_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.inverter_photo_url) + '" target="_blank" rel="noopener"><span>⚡ Inverter Location</span><span>↗</span></a>');
+        }
+        if (srv.earthing_photo_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.earthing_photo_url) + '" target="_blank" rel="noopener"><span>🔌 Earthing Pit</span><span>↗</span></a>');
+        }
+        if (srv.selfie_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.selfie_url) + '" target="_blank" rel="noopener"><span>🤳 Site Visit Selfie</span><span>↗</span></a>');
+        }
+        if (Array.isArray(srv.other_photos)) {
+          srv.other_photos.forEach(function (u, i) {
+            mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(u) + '" target="_blank" rel="noopener"><span>🖼️ Site Photo ' + (i + 1) + '</span><span>↗</span></a>');
+          });
+        }
+        if (srv.video_url) {
+          var vFid = ddExtractDriveFileId(srv.video_url);
+          var direct360Url = vFid
+            ? ('https://drive.google.com/file/d/' + encodeURIComponent(vFid) + '/view?usp=drivesdk')
+            : srv.video_url;
+          mediaCards.push('<a class="dd-media-card video-360" href="' + ddEscapeHtml(direct360Url) + '" target="_blank" rel="noopener"><span>🎥 360° Site Video</span><span>↗</span></a>');
+        }
+
+        var html =
+          '<div class="dd-section-title">Technical &amp; Structural Specifications</div>' +
+          '<div class="dd-kv-grid">' +
+            kvItems.map(function (pair) {
+              return '<div class="dd-kv"><label>' + ddEscapeHtml(pair[0]) + '</label><div>' + ddEscapeHtml(pair[1]) + '</div></div>';
+            }).join('') +
+          '</div>';
+
+        if (srv.notes || ld.solar_requirements) {
+          html +=
+            '<div class="dd-kv" style="margin-bottom:10px;">' +
+              '<label>Field Sales Survey &amp; Customer Notes</label>' +
+              '<div style="font-weight:500; font-size:12px;">' + ddEscapeHtml(srv.notes || ld.solar_requirements) + '</div>' +
+            '</div>';
+        }
+
+        html += '<div class="dd-section-title">Site Media &amp; GPS Location</div>';
+        html += mediaCards.length
+          ? '<div class="dd-media-grid">' + mediaCards.join('') + '</div>'
+          : '<div style="font-size:12px; color:#64748B; background:#F8FAFC; padding:10px; border-radius:8px;">No site photos or 360° video uploaded yet.</div>';
+
+        document.getElementById('dsModalBody').innerHTML = html;
+        ddOpenModal('designSiteModal');
+      };
+
+      window.ddOpenUploadModal = function (taskId) {
+        var t = ddFindTask(taskId);
+        if (!t || t.is_approved) return;
+
+        document.getElementById('duTaskId').value = t.id;
+        document.getElementById('duLeadCode').value = t.lead_code || '';
+        document.getElementById('duCustomerName').value = (t.lead && t.lead.customer_name) || '';
+        document.getElementById('duModalTitle').textContent = '3D Design Package — ' + (t.lead_code || '');
+        document.getElementById('duModalSub').textContent = ((t.lead && t.lead.customer_name) || '') + ' • Handover to ' + (t.sales_exec_name || 'Sales');
+
+        document.getElementById('duStatus').value = 'Ready for Review';
+        document.getElementById('duPdfFile1').value = '';
+        document.getElementById('duPdfFile2').value = '';
+        document.getElementById('duPdfFile3').value = '';
+        document.getElementById('duVideoFile').value = '';
+        document.getElementById('duExternalUrl').value = t.external_url || '';
+        document.getElementById('duRemarks').value = t.remarks || '';
+
+        var deliv = t.deliverables || { files: [], video: null };
+        var files = Array.isArray(deliv.files) ? deliv.files : [];
+        for (var s = 1; s <= 3; s++) {
+          var badgeEl = document.getElementById('duExistingFile' + s);
+          var existingF = files[s - 1];
+          badgeEl.innerHTML = (existingF && existingF.url)
+            ? '<a class="dd-slot-existing" href="' + ddEscapeHtml(existingF.url) + '" target="_blank" rel="noopener">✓ Uploaded (' + ddEscapeHtml(existingF.name || ('Sheet ' + s)) + ')</a>'
+            : '';
+        }
+        var vidEl = document.getElementById('duExistingVideo');
+        vidEl.innerHTML = (deliv.video && deliv.video.url)
+          ? '<a class="dd-slot-existing" href="' + ddEscapeHtml(deliv.video.url) + '" target="_blank" rel="noopener">✓ Video Attached</a>'
+          : '';
+
+        ddOpenModal('designUploadModal');
+      };
+
+      function ddPutFileResumable(uploadUrl, file, onProgress) {
+        return new Promise(function (resolve, reject) {
+          var mimeType = file.type || 'application/octet-stream';
+          var totalSize = file.size;
+          var chunkSize = 12 * 1024 * 1024;
+          var offset = 0;
+
+          function sendNextChunk(attempt) {
+            var end = Math.min(offset + chunkSize, totalSize);
+            var slice = totalSize > chunkSize ? file.slice(offset, end) : file;
+            var xhr = new XMLHttpRequest();
+            xhr.open('PUT', uploadUrl, true);
+            xhr.setRequestHeader('Content-Type', mimeType);
+            if (totalSize > chunkSize) {
+              xhr.setRequestHeader('Content-Range', 'bytes ' + offset + '-' + (end - 1) + '/' + totalSize);
+            }
+            xhr.timeout = 90000;
+
+            xhr.upload.onprogress = function (evt) {
+              if (evt.lengthComputable && typeof onProgress === 'function') {
+                onProgress(offset + evt.loaded, totalSize);
+              }
+            };
+
+            xhr.onload = function () {
+              if (xhr.status === 308) {
+                var rangeHdr = xhr.getResponseHeader('Range');
+                if (rangeHdr) {
+                  var m = rangeHdr.match(/bytes=0-(\d+)/);
+                  offset = m ? (Number(m[1]) + 1) : end;
+                } else {
+                  offset = end;
+                }
+                sendNextChunk(1);
+              } else if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                  var parsed = JSON.parse(xhr.responseText || '{}');
+                  if (parsed && parsed.id) {
+                    resolve(parsed);
+                  } else {
+                    reject(new Error('Drive upload succeeded but returned no file ID.'));
+                  }
+                } catch (e) {
+                  reject(new Error('Invalid Drive upload JSON response.'));
+                }
+              } else if ((xhr.status === 408 || xhr.status === 429 || xhr.status >= 500) && attempt < 3) {
+                setTimeout(function () { sendNextChunk(attempt + 1); }, 1500 * attempt);
+              } else {
+                reject(new Error('Drive PUT failed (HTTP ' + xhr.status + ')'));
+              }
+            };
+
+            xhr.onerror = xhr.ontimeout = function () {
+              if (attempt < 3) {
+                setTimeout(function () { sendNextChunk(attempt + 1); }, 1500 * attempt);
+              } else {
+                reject(new Error('Network error during direct Drive upload.'));
+              }
+            };
+
+            xhr.send(slice);
+          }
+
+          sendNextChunk(1);
+        });
+      }
+
+      window.ddSubmitHandover = function (evt) {
+        evt.preventDefault();
+        if (ddState.isUploading) return;
+
+        var taskId = document.getElementById('duTaskId').value;
+        var leadCode = document.getElementById('duLeadCode').value;
+        var customerName = document.getElementById('duCustomerName').value;
+        var status = document.getElementById('duStatus').value;
+        var externalUrl = document.getElementById('duExternalUrl').value.trim();
+        var remarks = document.getElementById('duRemarks').value.trim();
+        var taskObj = ddFindTask(taskId) || {};
+
+        var slotInputs = [
+          { key: 'sheet_1', file: document.getElementById('duPdfFile1').files[0] },
+          { key: 'sheet_2', file: document.getElementById('duPdfFile2').files[0] },
+          { key: 'sheet_3', file: document.getElementById('duPdfFile3').files[0] },
+          { key: 'video_1', file: document.getElementById('duVideoFile').files[0] }
+        ].filter(function (item) { return Boolean(item.file); });
+
+        var maxBytes = 38 * 1024 * 1024;
+        for (var i = 0; i < slotInputs.length; i++) {
+          if (slotInputs[i].file.size > maxBytes) {
+            alert('"' + slotInputs[i].file.name + '" exceeds the 38 MB limit. Please compress and retry.');
+            return;
+          }
+        }
+
+        var existingDeliv = taskObj.deliverables || { files: [], video: null };
+        var hasExistingAsset = (Array.isArray(existingDeliv.files) && existingDeliv.files.length > 0) ||
+          Boolean(existingDeliv.video && existingDeliv.video.url);
+        if (status === 'Ready for Review' && slotInputs.length === 0 && !externalUrl && !hasExistingAsset && !taskObj.external_url) {
+          alert('Please upload at least one 3D Design PDF/Image, walkthrough video, or Drive link before handing over to Sales.');
+          return;
+        }
+
+        ddCloseModal('designUploadModal');
+        ddState.isUploading = true;
+
+        if (slotInputs.length === 0) {
+          ddUpdatePill(true, 'Saving 3D Design Update...', leadCode + ' • Updating handover status', 65, false);
+          google.script.run
+            .withSuccessHandler(function (res) {
+              ddState.isUploading = false;
+              if (!res || !res.success) {
+                if (ddHandleAuthGuard(res)) return;
+                ddUpdatePill(true, 'Save Failed', (res && res.error) || 'Could not update handover.', 100, true);
+                setTimeout(function () { ddUpdatePill(false); }, 4000);
+                return;
+              }
+              ddApplyServerPayload(res.data || res);
+              ddUpdatePill(true, 'Handover Saved', leadCode + ' updated successfully', 100, false);
+              setTimeout(function () { ddUpdatePill(false); }, 2500);
+            })
+            .withFailureHandler(function (err) {
+              ddState.isUploading = false;
+              if (ddHandleAuthGuard(err)) return;
+              ddUpdatePill(true, 'Save Error', err && err.message ? err.message : String(err), 100, true);
+              setTimeout(function () { ddUpdatePill(false); }, 4000);
+            })
+            .updateEngineeringDeliverable({
+              taskId: taskId,
+              status: status,
+              externalUrl: externalUrl,
+              deliverables: taskObj.deliverables || { files: [], video: null },
+              remarks: remarks,
+              role: 'design'
+            }, ddState.empId, ddGetSessionToken());
+          return;
+        }
+
+        var totalBytes = slotInputs.reduce(function (sum, it) { return sum + (it.file.size || 1); }, 0);
+        var filesMeta = slotInputs.map(function (it) {
+          return {
+            key: it.key,
+            fileName: it.file.name,
+            mimeType: it.file.type || 'application/octet-stream',
+            sizeBytes: it.file.size,
+            customerName: customerName
+          };
+        });
+
+        ddUpdatePill(true, 'Uploading ' + slotInputs.length + ' file(s) to Drive...', leadCode + ' • Creating resumable sessions', 5, false);
+
+        google.script.run
+          .withSuccessHandler(function (sessRes) {
+            if (!sessRes || !sessRes.success || !Array.isArray(sessRes.sessions)) {
+              ddState.isUploading = false;
+              if (ddHandleAuthGuard(sessRes)) return;
+              ddUpdatePill(true, 'Upload Init Failed', (sessRes && sessRes.error) || 'Could not start Drive upload.', 100, true);
+              setTimeout(function () { ddUpdatePill(false); }, 4500);
+              return;
+            }
+
+            var completedBytes = 0;
+            var uploadedItems = [];
+            var chain = Promise.resolve();
+
+            slotInputs.forEach(function (slotItem, idx) {
+              chain = chain.then(function () {
+                var sess = sessRes.sessions.find(function (s) { return s.key === slotItem.key; }) || sessRes.sessions[idx];
+                if (!sess || !sess.uploadUrl) {
+                  throw new Error('Missing uploadUrl for ' + slotItem.file.name);
+                }
+                return ddPutFileResumable(sess.uploadUrl, slotItem.file, function (loaded) {
+                  var pct = Math.min(92, Math.round(((completedBytes + loaded) / totalBytes) * 90) + 5);
+                  ddUpdatePill(true, 'Uploading 3D Package...', slotItem.file.name, pct, false);
+                }).then(function (driveFileObj) {
+                  completedBytes += slotItem.file.size;
+                  uploadedItems.push({
+                    key: slotItem.key,
+                    fileId: driveFileObj.id,
+                    fileName: sess.fileName || slotItem.file.name,
+                    mimeType: slotItem.file.type || sess.mimeType || 'application/octet-stream'
+                  });
+                });
+              });
+            });
+
+            chain.then(function () {
+              ddUpdatePill(true, 'Finalizing Handover...', leadCode + ' • Setting permissions & notifying Sales', 95, false);
+              google.script.run
+                .withSuccessHandler(function (finRes) {
+                  ddState.isUploading = false;
+                  if (!finRes || !finRes.success) {
+                    if (ddHandleAuthGuard(finRes)) return;
+                    ddUpdatePill(true, 'Finalization Error', (finRes && finRes.error) || 'Could not finalize handover.', 100, true);
+                    setTimeout(function () { ddUpdatePill(false); }, 4500);
+                    return;
+                  }
+                  ddApplyServerPayload(finRes.data || finRes);
+                  ddUpdatePill(true, '3D Design Handed Over!', leadCode + ' • Ready for Sales Review', 100, false);
+                  setTimeout(function () { ddUpdatePill(false); }, 3000);
+                })
+                .withFailureHandler(function (err) {
+                  ddState.isUploading = false;
+                  if (ddHandleAuthGuard(err)) return;
+                  ddUpdatePill(true, 'Finalization Error', err && err.message ? err.message : String(err), 100, true);
+                  setTimeout(function () { ddUpdatePill(false); }, 4500);
+                })
+                .completeEngineeringResumableUpload(taskId, {
+                  items: uploadedItems,
+                  existingDeliverables: taskObj.deliverables || { files: [], video: null },
+                  externalUrl: externalUrl
+                }, remarks, ddState.empId, 'design', ddGetSessionToken());
+            }).catch(function (putErr) {
+              ddState.isUploading = false;
+              ddUpdatePill(true, 'Direct Upload Failed', putErr && putErr.message ? putErr.message : String(putErr), 100, true);
+              setTimeout(function () { ddUpdatePill(false); }, 4500);
+            });
+          })
+          .withFailureHandler(function (err) {
+            ddState.isUploading = false;
+            if (ddHandleAuthGuard(err)) return;
+            ddUpdatePill(true, 'Session Error', err && err.message ? err.message : String(err), 100, true);
+            setTimeout(function () { ddUpdatePill(false); }, 4500);
+          })
+          .getEngineeringResumableSessions(leadCode, 'Design', filesMeta, window.location.origin, ddGetSessionToken());
+      };
+
+      function ddApplyServerPayload(payload) {
+        if (!payload) return;
+        if (payload.versionToken) ddState.versionToken = String(payload.versionToken);
+        if (payload.kpis) ddState.kpis = payload.kpis;
+        if (Array.isArray(payload.tasks)) ddState.tasks = payload.tasks;
+        if (Array.isArray(payload.assignedTasks)) {
+          ddState.assignedTasks = payload.assignedTasks;
+          ddState.openAssignedTasksCount = typeof payload.openAssignedTasksCount === 'number'
+            ? payload.openAssignedTasksCount
+            : payload.assignedTasks.filter(function (x) { return !x.is_completed && String(x.status || '').toLowerCase() !== 'completed'; }).length;
+        }
+        ddRenderKpis();
+        ddRenderList();
+        ddRenderAssignedTasksBadge();
+      }
+
+      /* =====================================================================
+       * BOM PREPARATION MODULE (DESIGN PERSONNEL WORKSPACE)
+       * ===================================================================== */
+      function ddUpdateModeBadges() {
+        var cDes = document.getElementById('ddModeCntDesign');
+        var cBom = document.getElementById('ddModeCntBom');
+        if (cDes) cDes.textContent = String((ddState.tasks || []).length);
+        if (cBom) {
+          var pendingCands = (ddState.bomCandidates || []).filter(function (c) { return !c.bom_id; }).length;
+          cBom.textContent = ddState.bomLoaded
+            ? String((ddState.bomHeaders || []).length + pendingCands)
+            : '•';
+        }
+      }
+
+      window.ddSwitchPortalMode = function (mode) {
+        ddState.portalMode = mode === 'bom' ? 'bom' : 'design';
+        var btns = document.querySelectorAll('#ddModeBar .dd-mode-btn');
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].classList.toggle('active', btns[i].getAttribute('data-mode') === ddState.portalMode);
+        }
+        var dView = document.getElementById('ddDesignView');
+        var bView = document.getElementById('ddBomView');
+        if (dView) dView.style.display = ddState.portalMode === 'design' ? 'block' : 'none';
+        if (bView) bView.style.display = ddState.portalMode === 'bom' ? 'block' : 'none';
+
+        if (ddState.portalMode === 'bom') {
+          if (!ddState.bomLoaded && !ddState.bomLoading) {
+            ddLoadBomWorkspace(false);
+          } else {
+            ddRenderBomList();
+          }
+        }
+      };
+
+      function ddSetBtnLoading(btnOrId, isLoading, loadingLabel) {
+        var btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+        if (!btn) return;
+        if (isLoading) {
+          if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+          btn.disabled = true;
+          btn.innerHTML = '<span class="dd-spin" aria-hidden="true"></span><span>' + ddEscapeHtml(loadingLabel || 'Working...') + '</span>';
+        } else {
+          btn.disabled = false;
+          if (btn.dataset.origHtml) {
+            btn.innerHTML = btn.dataset.origHtml;
+            delete btn.dataset.origHtml;
+          }
+        }
+      }
+
+      function ddUpsertBomState(bom, items) {
+        if (!bom || !bom.id) return;
+        var hList = ddState.bomHeaders || [];
+        var hIdx = hList.findIndex(function (x) { return x.id === bom.id; });
+        if (hIdx >= 0) hList[hIdx] = bom;
+        else hList.unshift(bom);
+        ddState.bomHeaders = hList;
+
+        if (Array.isArray(items)) {
+          var activeItems = items.filter(function (i) {
+            return i && String(i.is_active || 'TRUE').toUpperCase() !== 'FALSE';
+          });
+          ddState.bomItems = (ddState.bomItems || []).filter(function (i) {
+            return i.bom_id !== bom.id;
+          }).concat(activeItems);
+        }
+
+        (ddState.bomCandidates || []).forEach(function (c) {
+          var matchesProj = bom.project_id && c.project_id && c.project_id === bom.project_id;
+          var matchesLead = bom.lead_id && c.lead_id && c.lead_id === bom.lead_id;
+          if (matchesProj || matchesLead) {
+            c.bom_id = bom.id;
+            c.bom_code = bom.bom_code || c.bom_code;
+            c.bom_status = bom.status || 'Draft';
+            c.bom_version = Number(bom.version_no) || 1;
+          }
+        });
+
+        ddState.bomLoaded = true;
+        ddUpdateModeBadges();
+        ddRenderBomList();
+      }
+
+      function ddRemoveBomFromState(bomId) {
+        ddState.bomHeaders = (ddState.bomHeaders || []).filter(function (b) { return b.id !== bomId; });
+        ddState.bomItems = (ddState.bomItems || []).filter(function (i) { return i.bom_id !== bomId; });
+        (ddState.bomCandidates || []).forEach(function (c) {
+          if (c.bom_id === bomId) {
+            c.bom_id = '';
+            c.bom_code = '';
+            c.bom_status = c.project_id ? 'Pending BOM' : 'No BOM Yet';
+            c.bom_version = 0;
+          }
+        });
+        ddUpdateModeBadges();
+        ddRenderBomList();
+      }
+
+      window.ddLoadBomWorkspace = function (forceRefresh, onDone) {
+        if (ddState.bomLoading) return;
+        ddState.bomLoading = true;
+        ddSetSyncStatus('Loading BOMs...', true);
+        google.script.run
+          .withSuccessHandler(function (res) {
+            ddState.bomLoading = false;
+            ddSetSyncStatus('Live Sync', false);
+            if (!res || res.success === false) {
+              if (ddHandleAuthGuard(res)) return;
+              alert((res && res.error) || 'Could not load BOM workspace.');
+              return;
+            }
+            ddState.bomLoaded = true;
+            ddState.bomMaterials = Array.isArray(res.materials) ? res.materials : [];
+            ddState.bomHeaders = Array.isArray(res.bomHeaders) ? res.bomHeaders : [];
+            ddState.bomItems = Array.isArray(res.bomItems) ? res.bomItems : [];
+            var cRes = res.candidatesRes || {};
+            ddState.bomCandidates = cRes.candidates || cRes.projects || cRes.items || (Array.isArray(cRes) ? cRes : []);
+            ddUpdateModeBadges();
+            ddRenderBomList();
+            if (typeof onDone === 'function') onDone();
+          })
+          .withFailureHandler(function (err) {
+            ddState.bomLoading = false;
+            ddSetSyncStatus('Sync Retry', false);
+            if (ddHandleAuthGuard(err)) return;
+            alert(err && err.message ? err.message : String(err));
+          })
+          .procGetDesignBomWorkspace(ddGetSessionToken(), Boolean(forceRefresh));
+      };
+
+      function ddBomBadgeHtml(status) {
+        var st = String(status || 'Draft');
+        var cls = 'dd-st-pending';
+        if (st === 'Submitted') cls = 'dd-st-progress';
+        else if (st === 'In Procurement') cls = 'dd-st-review';
+        else if (st === 'Completed') cls = 'dd-st-approved';
+        return '<span class="dd-badge ' + cls + '">' + ddEscapeHtml(st) + '</span>';
+      }
+
+      window.ddInstantAutoDraft = function (projectId, leadId, kw, phase, btnEl) {
+        if (ddState.bomDrafting) return;
+        ddState.bomDrafting = true;
+        ddSetBtnLoading(btnEl, true, 'Drafting...');
+        ddSetSyncStatus('Auto-drafting BOM...', true);
+        google.script.run
+          .withSuccessHandler(function (res) {
+            ddState.bomDrafting = false;
+            ddSetBtnLoading(btnEl, false);
+            ddSetSyncStatus('Live Sync', false);
+            if (!res || !res.success || !res.bom) {
+              if (ddHandleAuthGuard(res)) return;
+              alert((res && res.error) || 'Auto-draft failed.');
+              return;
+            }
+            ddUpsertBomState(res.bom, res.items || []);
+            ddOpenBomModal(res.bom.id);
+          })
+          .withFailureHandler(function (err) {
+            ddState.bomDrafting = false;
+            ddSetBtnLoading(btnEl, false);
+            ddSetSyncStatus('Sync Retry', false);
+            if (ddHandleAuthGuard(err)) return;
+            alert(err && err.message ? err.message : String(err));
+          })
+          .procAutoDraftBomForLead(ddGetSessionToken(), {
+            project_id: projectId || '',
+            lead_id: leadId || '',
+            capacity_kw: Number(kw) || 3,
+            phase_type: phase || 'Single Phase'
+          });
+      };
+
+      function ddBuildSurveyDetailsHtml(cand) {
+        var srv = (cand && cand.survey) ? cand.survey : {};
+        var kvItems = [
+          ['Recommended Capacity', (srv.recommended_kw || (cand && cand.capacity_kw) || '—') + ' kW'],
+          ['System & Phase', [srv.system_type || (cand && cand.system_type), srv.connection_phase || (cand && cand.connection_phase)].filter(Boolean).join(' • ') || '—'],
+          ['Roof Structure', srv.roof_structure || '—'],
+          ['Mounting Structure', srv.structure_type || '—'],
+          ['Structure Height', srv.structure_height || '—'],
+          ['Building Height', srv.building_height || '—'],
+          ['Panel Brand', srv.panel_brand || '—'],
+          ['Inverter Brand', srv.inverter_brand || '—'],
+          ['DC / AC / Earth Cables', srv.cables_required || [
+            srv.dc_cable_meters ? ('DC ' + srv.dc_cable_meters + 'm') : '',
+            srv.ac_cable_meters ? ('AC ' + srv.ac_cable_meters + 'm') : '',
+            srv.earthing_cable_meters ? ('Earth ' + srv.earthing_cable_meters + 'm') : ''
+          ].filter(Boolean).join(' / ') || '—'],
+          ['GPS Coordinates', srv.gps_coordinates || '—'],
+          ['Site Address', (cand && (cand.address || cand.location)) || '—'],
+          ['Surveyed By', srv.surveyor_name || 'Sales Executive']
+        ];
+
+        var mediaCards = [];
+        if (srv.maps_location_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.maps_location_url) + '" target="_blank" rel="noopener"><span>📍 Google Maps Pin</span><span>↗</span></a>');
+        }
+        if (srv.dimensions_photo_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.dimensions_photo_url) + '" target="_blank" rel="noopener"><span>📏 Roof Dimensions</span><span>↗</span></a>');
+        }
+        if (srv.inverter_photo_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.inverter_photo_url) + '" target="_blank" rel="noopener"><span>⚡ Inverter Location</span><span>↗</span></a>');
+        }
+        if (srv.earthing_photo_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.earthing_photo_url) + '" target="_blank" rel="noopener"><span>🔌 Earthing Pit</span><span>↗</span></a>');
+        }
+        if (srv.selfie_url) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(srv.selfie_url) + '" target="_blank" rel="noopener"><span>🤳 Site Visit Selfie</span><span>↗</span></a>');
+        }
+        var extraPhotos = Array.isArray(srv.other_photos) && srv.other_photos.length
+          ? srv.other_photos
+          : (Array.isArray(srv.photo_urls) ? srv.photo_urls : []);
+        extraPhotos.forEach(function (u, i) {
+          mediaCards.push('<a class="dd-media-card" href="' + ddEscapeHtml(u) + '" target="_blank" rel="noopener"><span>🖼️ Site Photo ' + (i + 1) + '</span><span>↗</span></a>');
+        });
+        if (srv.video_url) {
+          var vFid = ddExtractDriveFileId(srv.video_url);
+          var direct360Url = vFid
+            ? ('https://drive.google.com/file/d/' + encodeURIComponent(vFid) + '/view?usp=drivesdk')
+            : srv.video_url;
+          mediaCards.push('<a class="dd-media-card video-360" href="' + ddEscapeHtml(direct360Url) + '" target="_blank" rel="noopener"><span>🎥 360° Site Video</span><span>↗</span></a>');
+        }
+
+        var html =
+          '<div class="dd-section-title">Technical &amp; Structural Specifications</div>' +
+          '<div class="dd-kv-grid">' +
+            kvItems.map(function (pair) {
+              return '<div class="dd-kv"><label>' + ddEscapeHtml(pair[0]) + '</label><div>' + ddEscapeHtml(pair[1]) + '</div></div>';
+            }).join('') +
+          '</div>';
+
+        if (srv.notes || (cand && cand.solar_requirements)) {
+          html +=
+            '<div class="dd-kv" style="margin-bottom:10px;">' +
+              '<label>Field Sales Survey &amp; Customer Notes</label>' +
+              '<div style="font-weight:500; font-size:12px;">' + ddEscapeHtml(srv.notes || cand.solar_requirements) + '</div>' +
+            '</div>';
+        }
+
+        html += '<div class="dd-section-title">Site Media &amp; GPS Location</div>';
+        html += mediaCards.length
+          ? '<div class="dd-media-grid">' + mediaCards.join('') + '</div>'
+          : '<div style="font-size:12px; color:#64748B; background:#F8FAFC; padding:10px; border-radius:8px;">No site photos or 360° video uploaded yet.</div>';
+        return html;
+      }
+
+      window.ddOpenBomSiteModal = function (leadId, projectId) {
+        var cand = (ddState.bomCandidates || []).find(function (c) {
+          return (projectId && c.project_id === projectId) || (leadId && c.lead_id === leadId);
+        });
+        if (!cand) { alert('Site survey details not found for this record.'); return; }
+        var srv = cand.survey || {};
+        document.getElementById('dsModalTitle').textContent = (cand.project_code || cand.lead_code || '') + ' — ' + (cand.customer_name || 'Site Specs');
+        document.getElementById('dsModalSub').textContent = (cand.location || '') + (srv.surveyor_name ? ' • Surveyed by ' + srv.surveyor_name : '');
+        document.getElementById('dsModalBody').innerHTML = ddBuildSurveyDetailsHtml(cand);
+        ddOpenModal('designSiteModal');
+      };
+
+      function ddRenderBomSurveyDrawer(cand) {
+        var strip = document.getElementById('dbmSurveyStrip');
+        var body = document.getElementById('dbmSurveyDrawerBody');
+        if (!strip || !body) return;
+        if (!cand) {
+          strip.textContent = 'Select a project or lead to inspect site survey specs.';
+          body.innerHTML = '';
+          return;
+        }
+        var srv = cand.survey || {};
+        var chips = [];
+        if (cand.capacity_kw || srv.recommended_kw) chips.push('<strong>' + ddEscapeHtml((srv.recommended_kw || cand.capacity_kw) + ' kW') + '</strong>');
+        if (srv.connection_phase || cand.connection_phase) chips.push(ddEscapeHtml(srv.connection_phase || cand.connection_phase));
+        if (srv.roof_structure) chips.push('Roof: ' + ddEscapeHtml(srv.roof_structure));
+        if (srv.structure_type) chips.push('MMS: ' + ddEscapeHtml(srv.structure_type + (srv.structure_height ? ' (' + srv.structure_height + ')' : '')));
+        if (srv.panel_brand) chips.push('Panel: ' + ddEscapeHtml(srv.panel_brand));
+        if (srv.inverter_brand) chips.push('Inv: ' + ddEscapeHtml(srv.inverter_brand));
+        if (srv.cables_required) chips.push(ddEscapeHtml(srv.cables_required));
+        strip.innerHTML = chips.length
+          ? chips.map(function (c) { return '<span class="dd-hw-pill">' + c + '</span>'; }).join('')
+          : '<span style="color:#64748B;">No site survey measurements entered yet.</span>';
+        body.innerHTML = ddBuildSurveyDetailsHtml(cand);
+      }
+
+      function ddRenderBomKpis() {
+        var cands = ddState.bomCandidates || [];
+        var boms = ddState.bomHeaders || [];
+        var wonCands = cands.filter(function (c) { return c.candidate_type === 'PROJECT' || c.priority_flag === 'HIGH_ADVANCE_PAID'; });
+        var wonPending = wonCands.filter(function (c) { return !c.bom_id; }).length;
+        var srvCands = cands.filter(function (c) { return c.candidate_type !== 'PROJECT' && c.priority_flag !== 'HIGH_ADVANCE_PAID'; });
+        var srvPending = srvCands.filter(function (c) { return !c.bom_id; }).length;
+        var draftCnt = boms.filter(function (b) { return String(b.status || 'Draft') === 'Draft'; }).length;
+        var subCnt = boms.length - draftCnt;
+
+        var setTxt = function (id, val) { var n = document.getElementById(id); if (n) n.textContent = String(val); };
+        setTxt('ddBomKpiAll', wonPending + srvPending + boms.length);
+        setTxt('ddBomKpiAllSub', (wonPending + srvPending) + ' Pending • ' + boms.length + ' BOMs');
+        setTxt('ddBomKpiWon', wonCands.length);
+        setTxt('ddBomKpiWonSub', wonPending + ' Need BOM');
+        setTxt('ddBomKpiSurvey', srvCands.length);
+        setTxt('ddBomKpiSurveySub', srvPending + ' Need BOM');
+        setTxt('ddBomKpiPrepared', boms.length);
+        setTxt('ddBomKpiPreparedSub', draftCnt + ' Draft • ' + subCnt + ' Submitted');
+      }
+
+      window.ddSetBomQueueFilter = function (key) {
+        ddState.bomQueueFilter = key || 'ALL';
+        var cards = document.querySelectorAll('#ddBomKpiBar .dd-kpi');
+        for (var i = 0; i < cards.length; i++) {
+          cards[i].classList.toggle('active', cards[i].getAttribute('data-bom-kpi') === ddState.bomQueueFilter);
+        }
+        ddRenderBomList();
+      };
+
+      window.ddSetBomStatusPill = function (statusKey) {
+        ddState.bomStatusPill = statusKey || '';
+        var pills = document.querySelectorAll('#ddBomPillsBar .dd-bom-pill');
+        for (var i = 0; i < pills.length; i++) {
+          pills[i].classList.toggle('active', pills[i].getAttribute('data-bom-cat') === ddState.bomStatusPill);
+        }
+        ddRenderBomList();
+      };
+
+      window.ddRenderBomList = function () {
+        var mount = document.getElementById('ddBomListMount');
+        if (!mount) return;
+        if (!ddState.bomLoaded) {
+          mount.innerHTML = '<div style="text-align:center; padding:24px; color:#64748B; font-size:13px;">Loading BOM Preparation workspace...</div>';
+          return;
+        }
+        ddRenderBomKpis();
+
+        var q = String((document.getElementById('ddBomSearchInput') || {}).value || '').trim().toLowerCase();
+        var kpiFilt = ddState.bomQueueFilter || 'ALL';
+        var stFilt = ddState.bomStatusPill || '';
+
+        var candByBomId = {};
+        var candByLeadId = {};
+        (ddState.bomCandidates || []).forEach(function (c) {
+          if (c.bom_id) candByBomId[c.bom_id] = c;
+          if (c.lead_id) candByLeadId[c.lead_id] = c;
+        });
+
+        var readyCands = (ddState.bomCandidates || []).filter(function (c) {
+          if (c.bom_id) return false;
+          if (kpiFilt === 'PREPARED') return false;
+          var isProj = c.candidate_type === 'PROJECT' || c.priority_flag === 'HIGH_ADVANCE_PAID';
+          if (kpiFilt === 'WON_PROJECTS' && !isProj) return false;
+          if (kpiFilt === 'SURVEY_READY' && isProj) return false;
+          if (stFilt && stFilt !== 'READY') return false;
+          if (!q) return true;
+          var srv = c.survey || {};
+          return [
+            c.project_code, c.lead_code, c.customer_name, c.location, c.address,
+            srv.panel_brand, srv.inverter_brand, srv.structure_type, srv.roof_structure
+          ].join(' ').toLowerCase().indexOf(q) !== -1;
+        });
+
+        var filtered = (ddState.bomHeaders || []).filter(function (b) {
+          if (stFilt === 'READY') return false;
+          if (stFilt && String(b.status || '') !== stFilt) return false;
+          var cand = candByBomId[b.id] || candByLeadId[b.lead_id] || null;
+          var isProj = Boolean(b.project_id) || (cand && (cand.candidate_type === 'PROJECT' || cand.priority_flag === 'HIGH_ADVANCE_PAID'));
+          if (kpiFilt === 'WON_PROJECTS' && !isProj) return false;
+          if (kpiFilt === 'SURVEY_READY' && isProj) return false;
+          if (!q) return true;
+          var srv = (cand && cand.survey) ? cand.survey : {};
+          return [b.bom_code, b.project_code, b.lead_code, b.customer_name, b.status, srv.panel_brand, srv.inverter_brand, srv.structure_type]
+            .join(' ').toLowerCase().indexOf(q) !== -1;
+        });
+
+        var showReadySection = stFilt !== 'Draft' && stFilt !== 'Submitted' && stFilt !== 'In Procurement' && stFilt !== 'Completed' && kpiFilt !== 'PREPARED';
+        var showRegisterSection = stFilt !== 'READY';
+        var html = '';
+
+        if (showReadySection) {
+          html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">' +
+            '<div style="font-size:13px;font-weight:800;color:#0F172A;">Ready for BOM — Won Projects &amp; Site-Surveyed Leads (' + readyCands.length + ')</div>' +
+            '<span style="font-size:11.5px;color:#64748B;">1-click Auto-Draft pulls kW, brand, structure &amp; cable lengths from Site Survey</span>' +
+          '</div>';
+
+          if (readyCands.length) {
+            html += '<div class="dd-bom-table-wrap" style="margin-bottom:18px;"><table class="dd-bom-table">' +
+              '<thead><tr><th>Priority</th><th>Project / Lead</th><th>Site Survey Specs (Auto-Match Inputs)</th><th>Action</th></tr></thead><tbody>' +
+              readyCands.map(function (c) {
+                var srv = c.survey || {};
+                var isProj = c.candidate_type === 'PROJECT' || c.priority_flag === 'HIGH_ADVANCE_PAID';
+                var priBadge = isProj
+                  ? '<span class="dd-badge dd-st-approved">Won Project</span>'
+                  : '<span class="dd-badge dd-st-progress">Survey Ready</span>';
+                var specs = [];
+                if (c.capacity_kw) specs.push(c.capacity_kw + ' kW');
+                if (c.connection_phase) specs.push(c.connection_phase);
+                if (srv.roof_structure) specs.push(srv.roof_structure);
+                if (srv.panel_brand) specs.push('Panel: ' + srv.panel_brand);
+                if (srv.inverter_brand) specs.push('Inv: ' + srv.inverter_brand);
+                if (srv.structure_type) specs.push(srv.structure_type + (srv.structure_height ? ' (' + srv.structure_height + ')' : ''));
+                var cables = [];
+                if (srv.dc_cable_meters) cables.push('DC ' + srv.dc_cable_meters + 'm');
+                if (srv.ac_cable_meters) cables.push('AC ' + srv.ac_cable_meters + 'm');
+                if (srv.earthing_cable_meters) cables.push('Earth ' + srv.earthing_cable_meters + 'm');
+
+                return '<tr>' +
+                  '<td>' + priBadge + '</td>' +
+                  '<td><strong>' + ddEscapeHtml(c.project_code || c.lead_code || '-') + '</strong>' +
+                    (c.project_code && c.lead_code ? ' <span style="font-size:11px;color:#64748B;">(' + ddEscapeHtml(c.lead_code) + ')</span>' : '') +
+                    '<div style="font-size:12px;color:#0F172A;font-weight:600;">' + ddEscapeHtml(c.customer_name || 'Customer') + '</div>' +
+                    '<div style="font-size:11px;color:#64748B;">' + ddEscapeHtml(c.location || '') + '</div></td>' +
+                  '<td style="font-size:12px;color:#334155;">' +
+                    (specs.length ? '<div><strong>' + ddEscapeHtml(specs.join(' • ')) + '</strong></div>' : '<div>No site survey specs yet</div>') +
+                    (cables.length ? '<div style="font-size:11px;color:#64748B;">Cables: ' + ddEscapeHtml(cables.join(' / ')) + '</div>' : '') +
+                  '</td>' +
+                  '<td style="white-space:nowrap;">' +
+                    '<button type="button" class="dd-btn" style="height:32px;padding:0 10px;font-size:11.5px;margin-right:6px;" ' +
+                      'onclick="ddOpenBomSiteModal(\'' + ddEscapeHtml(c.lead_id || '') + '\',\'' + ddEscapeHtml(c.project_id || '') + '\')">Site &amp; Media</button>' +
+                    '<button type="button" class="dd-btn dd-btn-primary" style="height:32px;padding:0 12px;font-size:12px;" ' +
+                      'onclick="ddInstantAutoDraft(\'' + ddEscapeHtml(c.project_id || '') + '\',\'' + ddEscapeHtml(c.lead_id || '') + '\',\'' + ddEscapeHtml(c.capacity_kw || 3) + '\',\'' + ddEscapeHtml(c.connection_phase || 'Single Phase') + '\',this)">' +
+                      '⚡ Auto-Draft BOM' +
+                    '</button>' +
+                  '</td>' +
+                '</tr>';
+              }).join('') +
+            '</tbody></table></div>';
+          } else {
+            html += '<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px;font-size:12px;color:#64748B;margin-bottom:16px;">No pending candidates match the current filter.</div>';
+          }
+        }
+
+        if (showRegisterSection) {
+          html += '<div style="font-size:13px;font-weight:800;color:#0F172A;margin-bottom:8px;">Prepared BOM Register (' + filtered.length + ')</div>';
+
+          if (!filtered.length) {
+            html +=
+              '<div style="text-align:center; padding:22px; color:#64748B; border:1px solid #E2E8F0; border-radius:10px;">' +
+                '<div style="font-size:13.5px; font-weight:700; color:#0F172A; margin-bottom:4px;">No BOMs match this filter</div>' +
+                '<div style="font-size:12px;">Click <strong>⚡ Auto-Draft BOM</strong> on any project above or <strong>+ Prepare BOM</strong>.</div>' +
+              '</div>';
+          } else {
+            html +=
+              '<div class="dd-bom-table-wrap"><table class="dd-bom-table">' +
+                '<thead><tr><th>BOM / Project</th><th>System</th><th>SKUs</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+                filtered.map(function (b) {
+                  var cnt = (ddState.bomItems || []).filter(function (i) { return i.bom_id === b.id; }).length;
+                  var isDraft = String(b.status || 'Draft') === 'Draft';
+                  var cand = candByBomId[b.id] || candByLeadId[b.lead_id] || null;
+                  var acts = (cand ? '<button type="button" class="dd-btn" style="height:30px; padding:0 9px; font-size:11.5px; margin-right:4px;" onclick="ddOpenBomSiteModal(\'' + ddEscapeHtml(b.lead_id || '') + '\',\'' + ddEscapeHtml(b.project_id || '') + '\')">Site</button>' : '') +
+                    '<button type="button" class="dd-btn" style="height:30px; padding:0 10px; font-size:11.5px;" onclick="ddOpenBomModal(\'' + ddEscapeHtml(b.id) + '\')">' +
+                    (isDraft ? 'Edit' : 'Revise') + '</button> ';
+                  if (isDraft) {
+                    acts += '<button type="button" class="dd-btn dd-btn-primary" style="height:30px; padding:0 10px; font-size:11.5px;" onclick="ddSubmitBomToProc(\'' + ddEscapeHtml(b.id) + '\',this)">Submit</button> ' +
+                      '<button type="button" class="dd-btn" style="height:30px; padding:0 9px; font-size:11.5px; color:#B91C1C; border-color:#FECACA;" onclick="ddDeleteDraftBom(\'' + ddEscapeHtml(b.id) + '\',this)">Del</button>';
+                  }
+                  return '<tr>' +
+                    '<td><strong>' + ddEscapeHtml(b.bom_code || b.id) + '</strong>' +
+                      '<div style="font-size:11.5px; color:#64748B;">' + ddEscapeHtml(b.project_code || b.lead_code || '') +
+                      (b.customer_name ? ' • ' + ddEscapeHtml(b.customer_name) : '') + '</div></td>' +
+                    '<td>' + ddEscapeHtml(b.capacity_kw || '-') + ' kW' +
+                      (b.phase_type ? '<div style="font-size:11px; color:#64748B;">' + ddEscapeHtml(b.phase_type) + '</div>' : '') + '</td>' +
+                    '<td>' + cnt + '</td>' +
+                    '<td>' + ddBomBadgeHtml(b.status) + '</td>' +
+                    '<td style="white-space:nowrap;">' + acts + '</td>' +
+                  '</tr>';
+                }).join('') +
+              '</tbody></table></div>';
+          }
+        }
+
+        mount.innerHTML = html;
+      };
+
+      function ddRenderBomModalLines() {
+        var box = document.getElementById('dbmItemsContainer');
+        if (!box) return;
+        var mats = ddState.bomMaterials || [];
+        if (!ddState.bomModalLines.length) {
+          box.innerHTML = '<div style="text-align:center; padding:16px; color:#64748B; font-size:12px;">No SKUs added yet. Click "+ Add SKU" or "Auto-Draft".</div>';
+          return;
+        }
+        box.innerHTML = ddState.bomModalLines.map(function (line, idx) {
+          var opts = '<option value="">-- Select Material SKU --</option>' + mats.map(function (m) {
+            return '<option value="' + ddEscapeHtml(m.id) + '" ' + (m.id === line.material_id ? 'selected' : '') + '>' +
+              ddEscapeHtml(m.material_name + (m.unit ? ' (' + m.unit + ')' : '')) + '</option>';
+          }).join('');
+          return '<div class="dd-bom-line">' +
+            '<div class="dd-bom-mat"><label style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:3px;">Material SKU</label>' +
+              '<select class="dd-search" style="width:100%;min-width:0;" onchange="ddUpdateBomLine(' + idx + ',\'material_id\',this.value)">' + opts + '</select></div>' +
+            '<div><label style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:3px;">Req Qty</label>' +
+              '<input type="number" step="0.001" min="0" class="dd-search" style="width:100%;min-width:0;" value="' + ddEscapeHtml(line.required_qty) + '" onchange="ddUpdateBomLine(' + idx + ',\'required_qty\',this.value)" /></div>' +
+            '<div><label style="display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:3px;">Notes</label>' +
+              '<input type="text" class="dd-search" style="width:100%;min-width:0;" value="' + ddEscapeHtml(line.notes || '') + '" onchange="ddUpdateBomLine(' + idx + ',\'notes\',this.value)" /></div>' +
+            '<button type="button" class="dd-btn" style="width:36px;height:38px;color:#B91C1C;border-color:#FECACA;" onclick="ddRemoveBomLine(' + idx + ')">✕</button>' +
+          '</div>';
+        }).join('');
+      }
+
+      window.ddQuickBomForLead = function (leadId, leadCode, kw) {
+        var openAction = function () {
+          var match = (ddState.bomHeaders || []).find(function (b) {
+            return (leadId && b.lead_id === leadId) || (leadCode && b.lead_code === leadCode);
+          });
+          if (match) ddOpenBomModal(match.id);
+          else ddOpenBomModal('', leadId || leadCode, kw);
+        };
+        if (!ddState.bomLoaded) {
+          ddLoadBomWorkspace(false, openAction);
+        } else {
+          openAction();
+        }
+      };
+
+      window.ddOpenBomModal = function (bomId, presetLeadOrCode, presetKw) {
+        var openFn = function () {
+          var existing = bomId ? (ddState.bomHeaders || []).find(function (b) { return b.id === bomId; }) : null;
+          var isRevision = existing && String(existing.status || 'Draft') !== 'Draft';
+          document.getElementById('dbmEditId').value = bomId || '';
+          document.getElementById('dbmModalTitle').textContent = isRevision
+            ? ('Revise Submitted BOM — ' + (existing.bom_code || existing.id))
+            : (existing ? ('Edit Draft BOM — ' + (existing.bom_code || existing.id)) : 'Prepare New Project BOM');
+          document.getElementById('dbmSaveDraftBtn').textContent = isRevision ? 'Save Revision' : 'Save Draft';
+          document.getElementById('dbmSubmitProcBtn').style.display = isRevision ? 'none' : 'inline-flex';
+          document.getElementById('dbmDesignNotes').value = existing ? (existing.design_notes || '') : '';
+          document.getElementById('dbmCapacityKw').value = existing ? (existing.capacity_kw || '') : (presetKw || '');
+          document.getElementById('dbmPhaseType').value = (existing && existing.phase_type) ? existing.phase_type : 'Single Phase';
+
+          var sel = document.getElementById('dbmCandidateSelect');
+          sel.innerHTML = '<option value="">-- Select Project / Lead --</option>' +
+            (ddState.bomCandidates || []).map(function (c) {
+              var cid = c.project_id || c.id || c.lead_id;
+              var label = (c.project_code || c.lead_code || cid) + ' — ' + (c.customer_name || 'Customer') +
+                (c.capacity_kw ? ' (' + c.capacity_kw + ' kW)' : '');
+              var isMatch = existing
+                ? (cid === existing.project_id || cid === existing.lead_id)
+                : (presetLeadOrCode && (cid === presetLeadOrCode || c.lead_id === presetLeadOrCode || c.lead_code === presetLeadOrCode));
+              return '<option value="' + ddEscapeHtml(cid) + '" ' + (isMatch ? 'selected' : '') + '>' + ddEscapeHtml(label) + '</option>';
+            }).join('');
+
+          ddState.bomModalLines = existing
+            ? (ddState.bomItems || []).filter(function (i) { return i.bom_id === existing.id; }).map(function (i) {
+                return { material_id: i.material_id, required_qty: Number(i.required_qty) || 1, notes: i.remarks || i.notes || '' };
+              })
+            : [{ material_id: '', required_qty: 1, notes: '' }];
+
+          var selectedCid = sel.value;
+          var matchedCand = (ddState.bomCandidates || []).find(function (c) {
+            return (c.project_id || c.id || c.lead_id) === selectedCid ||
+              (existing && ((existing.project_id && c.project_id === existing.project_id) || (existing.lead_id && c.lead_id === existing.lead_id)));
+          }) || null;
+          ddRenderBomSurveyDrawer(matchedCand);
+
+          ddRenderBomModalLines();
+          ddOpenModal('designBomModal');
+        };
+        if (!ddState.bomLoaded) ddLoadBomWorkspace(false, openFn);
+        else openFn();
+      };
+
+      window.ddOnBomCandidateChange = function () {
+        var cid = document.getElementById('dbmCandidateSelect').value;
+        var found = (ddState.bomCandidates || []).find(function (c) { return (c.project_id || c.id || c.lead_id) === cid; }) || null;
+        if (found) {
+          if (found.capacity_kw) document.getElementById('dbmCapacityKw').value = found.capacity_kw;
+          if (found.connection_phase) {
+            document.getElementById('dbmPhaseType').value =
+              String(found.connection_phase).toLowerCase().indexOf('3') !== -1 ||
+              String(found.connection_phase).toLowerCase().indexOf('three') !== -1
+                ? 'Three Phase' : 'Single Phase';
+          }
+        }
+        ddRenderBomSurveyDrawer(found);
+      };
+      window.ddAddBomLine = function () {
+        ddState.bomModalLines.push({ material_id: '', required_qty: 1, notes: '' });
+        ddRenderBomModalLines();
+      };
+      window.ddUpdateBomLine = function (idx, key, val) {
+        if (ddState.bomModalLines[idx]) {
+          ddState.bomModalLines[idx][key] = key === 'required_qty' ? (Number(val) || 0) : val;
+        }
+      };
+      window.ddRemoveBomLine = function (idx) {
+        ddState.bomModalLines.splice(idx, 1);
+        ddRenderBomModalLines();
+      };
+
+      window.ddAutoDraftBom = function () {
+        if (ddState.bomDrafting) return;
+        var cid = document.getElementById('dbmCandidateSelect').value;
+        if (!cid) { alert('Select a Project / Lead first.'); return; }
+        var cand = (ddState.bomCandidates || []).find(function (c) { return (c.project_id || c.id || c.lead_id) === cid; }) || {};
+        ddState.bomDrafting = true;
+        ddSetBtnLoading('dbmAutoDraftBtn', true, 'Drafting...');
+        ddSetBtnLoading('dbmSaveDraftBtn', true, 'Wait...');
+        ddSetBtnLoading('dbmSubmitProcBtn', true, 'Wait...');
+        ddSetSyncStatus('Auto-drafting BOM...', true);
+        google.script.run
+          .withSuccessHandler(function (res) {
+            ddState.bomDrafting = false;
+            ddSetBtnLoading('dbmAutoDraftBtn', false);
+            ddSetBtnLoading('dbmSaveDraftBtn', false);
+            ddSetBtnLoading('dbmSubmitProcBtn', false);
+            ddSetSyncStatus('Live Sync', false);
+            if (!res || !res.success) {
+              if (ddHandleAuthGuard(res)) return;
+              alert((res && res.error) || 'Auto-draft failed.');
+              return;
+            }
+            if (res.bom && res.bom.id) {
+              document.getElementById('dbmEditId').value = res.bom.id;
+              if (res.bom.design_notes && !document.getElementById('dbmDesignNotes').value) {
+                document.getElementById('dbmDesignNotes').value = res.bom.design_notes;
+              }
+              ddUpsertBomState(res.bom, res.items || []);
+            }
+            if (Array.isArray(res.items) && res.items.length) {
+              ddState.bomModalLines = res.items.map(function (i) {
+                return { material_id: i.material_id, required_qty: Number(i.required_qty) || 1, notes: i.remarks || i.notes || '' };
+              });
+              ddRenderBomModalLines();
+            }
+          })
+          .withFailureHandler(function (err) {
+            ddState.bomDrafting = false;
+            ddSetBtnLoading('dbmAutoDraftBtn', false);
+            ddSetBtnLoading('dbmSaveDraftBtn', false);
+            ddSetBtnLoading('dbmSubmitProcBtn', false);
+            ddSetSyncStatus('Sync Retry', false);
+            if (ddHandleAuthGuard(err)) return;
+            alert(err && err.message ? err.message : String(err));
+          })
+          .procAutoDraftBomForLead(ddGetSessionToken(), {
+            project_id: cand.project_id || (String(cid).indexOf('PRJ') === 0 ? cid : ''),
+            lead_id: cand.lead_id || (String(cid).indexOf('PRJ') !== 0 ? cid : ''),
+            capacity_kw: Number(document.getElementById('dbmCapacityKw').value) || Number(cand.capacity_kw) || 3,
+            phase_type: document.getElementById('dbmPhaseType').value
+          });
+      };
+
+      window.ddSaveBomForm = function (evt, submitAfter) {
+        if (evt) evt.preventDefault();
+        if (ddState.bomSaving) return;
+        var cid = document.getElementById('dbmCandidateSelect').value;
+        if (!cid) { alert('Please select a Project / Lead.'); return; }
+        var cand = (ddState.bomCandidates || []).find(function (c) { return (c.project_id || c.id || c.lead_id) === cid; }) || {};
+        var cleanLines = ddState.bomModalLines.filter(function (l) {
+          return l.material_id && Number(l.required_qty) > 0;
+        }).map(function (l) {
+          return { material_id: l.material_id, required_qty: Number(l.required_qty) || 0, remarks: l.notes || '' };
+        });
+        if (!cleanLines.length) { alert('Add at least one SKU line with Qty > 0.'); return; }
+
+        var existingId = document.getElementById('dbmEditId').value;
+        var existingBom = existingId ? (ddState.bomHeaders || []).find(function (b) { return b.id === existingId; }) : null;
+        var isRevision = existingBom && String(existingBom.status || 'Draft') !== 'Draft';
+        var notes = document.getElementById('dbmDesignNotes').value.trim();
+
+        var setModalBusy = function (busy) {
+          ddState.bomSaving = busy;
+          ddSetBtnLoading('dbmAutoDraftBtn', busy, 'Wait...');
+          ddSetBtnLoading('dbmSaveDraftBtn', busy, isRevision ? 'Revising...' : 'Saving...');
+          ddSetBtnLoading('dbmSubmitProcBtn', busy, submitAfter ? 'Submitting...' : 'Saving...');
+          ddSetSyncStatus(busy ? (submitAfter ? 'Submitting BOM...' : 'Saving BOM...') : 'Live Sync', busy);
+        };
+
+        var payload = {
+          bom_id: existingId || undefined,
+          project_id: cand.project_id || (existingBom ? existingBom.project_id : ''),
+          lead_id: cand.lead_id || (existingBom ? existingBom.lead_id : cid),
+          capacity_kw: Number(document.getElementById('dbmCapacityKw').value) || 0,
+          phase_type: document.getElementById('dbmPhaseType').value,
+          design_notes: notes,
+          submit_after: Boolean(submitAfter && !isRevision),
+          items: cleanLines
+        };
+
+        setModalBusy(true);
+        var rpcName = isRevision ? 'procReviseSubmittedBom' : 'procSaveBomDraft';
+        google.script.run
+          .withSuccessHandler(function (res) {
+            setModalBusy(false);
+            if (!res || !res.success) {
+              if (ddHandleAuthGuard(res)) return;
+              alert((res && res.error) || 'Failed to save BOM.');
+              return;
+            }
+            if (res.bom) {
+              document.getElementById('dbmEditId').value = res.bom.id;
+              ddUpsertBomState(res.bom, res.items || []);
+            }
+            ddCloseModal('designBomModal');
+          })
+          .withFailureHandler(function (err) {
+            setModalBusy(false);
+            if (ddHandleAuthGuard(err)) return;
+            alert(err && err.message ? err.message : String(err));
+          })
+          [rpcName](ddGetSessionToken(), payload);
+      };
+
+      window.ddSubmitBomToProc = function (bomId, btnEl) {
+        ddSetBtnLoading(btnEl, true, 'Submitting...');
+        ddSetSyncStatus('Submitting BOM...', true);
+        google.script.run
+          .withSuccessHandler(function (res) {
+            ddSetBtnLoading(btnEl, false);
+            ddSetSyncStatus('Live Sync', false);
+            if (!res || !res.success) {
+              if (ddHandleAuthGuard(res)) return;
+              alert((res && res.error) || 'Submit failed.');
+              return;
+            }
+            if (res.bom) ddUpsertBomState(res.bom, res.items || []);
+            else ddLoadBomWorkspace(true);
+          })
+          .withFailureHandler(function (err) {
+            ddSetBtnLoading(btnEl, false);
+            ddSetSyncStatus('Sync Retry', false);
+            if (ddHandleAuthGuard(err)) return;
+            alert(err && err.message ? err.message : String(err));
+          })
+          .procSubmitBomToProcurement(ddGetSessionToken(), bomId, '');
+      };
+
+      window.ddDeleteDraftBom = function (bomId, btnEl) {
+        if (!confirm('Delete this Draft BOM?')) return;
+        ddSetBtnLoading(btnEl, true, 'Deleting...');
+        ddSetSyncStatus('Deleting Draft...', true);
+        google.script.run
+          .withSuccessHandler(function (res) {
+            ddSetBtnLoading(btnEl, false);
+            ddSetSyncStatus('Live Sync', false);
+            if (!res || !res.success) {
+              if (ddHandleAuthGuard(res)) return;
+              alert((res && res.error) || 'Delete failed.');
+              return;
+            }
+            ddRemoveBomFromState(bomId);
+          })
+          .withFailureHandler(function (err) {
+            ddSetBtnLoading(btnEl, false);
+            ddSetSyncStatus('Sync Retry', false);
+            if (ddHandleAuthGuard(err)) return;
+            alert(err && err.message ? err.message : String(err));
+          })
+          .procDeleteDraftBom(ddGetSessionToken(), bomId);
+      };
+
+      window.ddManualRefresh = function () {
+        ddSetSyncStatus('Refreshing...', true);
+        if (ddState.portalMode === 'bom') {
+          ddLoadBomWorkspace(true);
+        }
+        google.script.run
+          .withSuccessHandler(function (data) {
+            if (!data || data.success === false) {
+              if (ddHandleAuthGuard(data)) return;
+              ddSetSyncStatus('Sync Retry', false);
+              return;
+            }
+            ddApplyServerPayload(data);
+            ddUpdateModeBadges();
+            ddSetSyncStatus('Live Sync', false);
+          })
+          .withFailureHandler(function (err) {
+            if (ddHandleAuthGuard(err)) return;
+            ddSetSyncStatus('Sync Retry', false);
+          })
+          .getEngineeringInitialPayload(ddState.empId, 'design', true, ddGetSessionToken());
+      };
+
+      function ddPollBackground() {
+        if (window.kypasIsUserBusy()) return;
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (!res || !res.success) {
+              ddHandleAuthGuard(res);
+              return;
+            }
+            if (res.versionToken) ddState.versionToken = String(res.versionToken);
+            if (!res.unchanged && res.data) {
+              ddApplyServerPayload(res.data);
+            }
+            ddSetSyncStatus('Live Sync', false);
+          })
+          .withFailureHandler(function (err) {
+            ddHandleAuthGuard(err);
+          })
+          .syncEngineeringPortalData(ddState.empId, 'design', ddState.versionToken, ddGetSessionToken());
+      }
+
+      function ddApplyDeepLink() {
+        var dl = init.deepLink || {};
+        var targetTaskId = String(dl.taskId || '').trim();
+        var targetLeadId = String(dl.leadId || '').trim();
+        if (!targetTaskId && !targetLeadId) return;
+        var matched = null;
+        for (var i = 0; i < ddState.tasks.length; i++) {
+          if (targetTaskId && String(ddState.tasks[i].id) === targetTaskId) {
+            matched = ddState.tasks[i];
+            break;
+          }
+          if (!matched && targetLeadId && String(ddState.tasks[i].lead_id) === targetLeadId) {
+            matched = ddState.tasks[i];
+          }
+        }
+        if (!matched) return;
+        setTimeout(function () {
+          var card = document.querySelector('[data-task-id="' + matched.id + '"]');
+          if (card && typeof card.scrollIntoView === 'function') {
+            card.style.boxShadow = '0 0 0 2px #2563EB';
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          window.ddOpenSiteModal(matched.id);
+        }, 120);
+      }
+
+      (function bootstrap() {
+        var subEl = document.getElementById('ddUserSubtitle');
+        if (subEl && ddState.empName) {
+          subEl.textContent = ddState.empName + ' • 3D Solar Layout & Sales Handover';
+        }
+        ddRenderKpis();
+        ddRenderList();
+        ddRenderAssignedTasksBadge();
+        ddUpdateModeBadges();
+        ddApplyDeepLink();
+        if (ddState.pollTimer) clearInterval(ddState.pollTimer);
+        ddState.pollTimer = setInterval(ddPollBackground, 25000);
+      })();
+    })();
+  </script>
+</body>
+</html>

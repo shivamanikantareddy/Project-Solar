@@ -1,0 +1,1881 @@
+<script>
+(function() {
+  'use strict';
+
+  var INIT = window.__KYPAS_INIT__ || {};
+  var USER = INIT.currentUser || {};
+  var DEEP_LINK = INIT.deepLink || {};
+  var STATE = INIT.data || {
+    kpis: {},
+    leads: [],
+    logsByLeadId: {},
+    assignedDisqualifiedLeads: [],
+    salesReps: [],
+    telecallers: [],
+    assignedTasks: [],
+    openAssignedTasksCount: 0,
+    todayIST: INIT.todayIST || '',
+    mutationVersion: INIT.mutationVersion || ''
+  };
+  if (!STATE.mutationVersion && INIT.mutationVersion) {
+    STATE.mutationVersion = INIT.mutationVersion;
+  }
+
+  var UI = {
+    workspace: 'active', // 'active' | 'disqualified'
+    activeKpi: 'assigned',
+    activeSubtab: 'due_today',
+    activeVisitSubtab: 'all', // 'all' | 'pending' | 'overdue' | 'completed'
+    salesRepFilter: 'ALL',
+    expandedIds: {},
+    highlightedLeadId: '',
+    importMode: 'file',
+    rawSourceHeaders: [],
+    rawSourceRows: [],
+    columnMap: {},
+    evaluatedRows: [],
+    pendingBackgroundState: null,
+    isSyncing: false,
+    inFlightMutations: 0,
+    syncTimerId: null
+  };
+
+  var TARGET_FIELDS = [
+    { key: 'customer_name', label: 'Customer Name *', aliases: ['customer name', 'name', 'full name', 'customer'] },
+    { key: 'mobile_number', label: 'Mobile Number *', aliases: ['phone number', 'mobile number', 'mobile', 'phone', 'contact', 'whatsapp'] },
+    { key: 'location', label: 'Location / Area *', aliases: ['lead location', 'location', 'area', 'city', 'locality', 'district'] },
+    { key: 'monthly_electricity_bill', label: 'Monthly Electricity Bill', aliases: ['monthly electricity bill', 'electricity bill', 'monthly bill', 'bill', 'avg bill'] },
+    { key: 'system_capacity_kw', label: 'Capacity (kW — Optional)', aliases: ['system capacity', 'capacity', 'kw', 'system_capacity_kw'] },
+    { key: 'address', label: 'Address / PIN Code', aliases: ['address', 'pin code', 'pincode', 'pin', 'street'] },
+    { key: 'lead_source', label: 'Lead Source', aliases: ['lead source', 'source', 'campaign', 'platform'] },
+    { key: 'solar_requirements', label: 'Notes / Requirements', aliases: ['notes', 'solar requirements', 'requirements', 'remarks', 'customer type'] }
+  ];
+
+  function el(id) { return document.getElementById(id); }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  var WIN1252_REVERSE_MAP = {
+    0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85,
+    0x2020: 0x86, 0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89, 0x0160: 0x8A,
+    0x2039: 0x8B, 0x0152: 0x8C, 0x017D: 0x8E, 0x2018: 0x91, 0x2019: 0x92,
+    0x201C: 0x93, 0x201D: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+    0x02DC: 0x98, 0x2122: 0x99, 0x0161: 0x9A, 0x203A: 0x9B, 0x0153: 0x9C,
+    0x017E: 0x9E, 0x0178: 0x9F
+  };
+
+  function tryRecoverUtf8FromMojibake(s) {
+    if (!s || !/(?:Ã|â‚|à°|à±|à¹‚|Â)/.test(s) || typeof TextDecoder === 'undefined') return s;
+    var bytes = [];
+    for (var i = 0; i < s.length; i++) {
+      var code = s.charCodeAt(i);
+      if (code <= 0xFF) bytes.push(code);
+      else if (WIN1252_REVERSE_MAP[code] !== undefined) bytes.push(WIN1252_REVERSE_MAP[code]);
+      else return s;
+    }
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes)) || s;
+    } catch (e) {
+      return s;
+    }
+  }
+
+  function repairEncodingClient(str) {
+    var s = String(str == null ? '' : str)
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/Ã¢â€šÂ¹/g, '₹')
+      .replace(/â‚¹/g, '₹')
+      .replace(/à¹‚/g, '₹');
+    s = tryRecoverUtf8FromMojibake(s);
+    return s
+      .replace(/Å•/g, 'r')
+      .replace(/Å”/g, 'R')
+      .replace(/[\u0080-\u009F\uFFFD]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function cleanNameClient(rawName) {
+    var s = repairEncodingClient(rawName)
+      .replace(/\(\s+/g, '(')
+      .replace(/\s+\)/g, ')')
+      .replace(/^[\s,.\-_:;|]+|[\s,.\-_:;|]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!s) return '';
+    return s.split(' ').map(function(word) {
+      return word.replace(/(^|[(\/\-.])([A-Za-z])([A-Za-z]*)/g, function(_, prefix, first, rest) {
+        return prefix + first.toUpperCase() + rest.toLowerCase();
+      });
+    }).join(' ');
+  }
+
+  function formatBillClient(rawBill) {
+    var ev = evaluateBillClient(rawBill);
+    if (ev.status === 'empty') return '';
+    return ev.formatted || ev.raw;
+  }
+
+  function getSessionToken() {
+    if (typeof window.kypasGetSessionToken === 'function') {
+      return String(window.kypasGetSessionToken() || '');
+    }
+    return INIT.sessionToken ? String(INIT.sessionToken) : '';
+  }
+
+  function handleAuthGuard(errOrRes) {
+    var msg = typeof errOrRes === 'string'
+      ? errOrRes
+      : ((errOrRes && (errOrRes.error || errOrRes.message)) || '');
+    if (msg && typeof window.kypasHandleAuthError === 'function') {
+      return window.kypasHandleAuthError(msg);
+    }
+    return false;
+  }
+
+  function showToast(msg, isError) {
+    var box = el('toast-banner');
+    if (!box) return;
+    box.textContent = msg;
+    box.style.background = isError ? '#B91C1C' : '#0F172A';
+    box.classList.add('show');
+    clearTimeout(box._timer);
+    box._timer = setTimeout(function() { box.classList.remove('show'); }, 3800);
+  }
+
+  function pillClass(status) {
+    var slug = String(status || 'new').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return 'pill pill-' + slug;
+  }
+
+  function dateOnly(val) {
+    var s = String(val || '').trim();
+    return s.length >= 10 ? s.slice(0, 10) : '';
+  }
+
+  function isUserBusyGuard() {
+    if (typeof window.kypasIsUserBusy === 'function') {
+      return window.kypasIsUserBusy();
+    }
+    return Boolean(document.querySelector('.modal-backdrop.open'));
+  }
+
+  function normalizeMobileClient(raw) {
+    var digits = String(raw == null ? '' : raw).replace(/\D/g, '');
+    if (digits.length === 12 && digits.indexOf('91') === 0) digits = digits.slice(2);
+    else if (digits.length === 11 && digits.indexOf('0') === 0) digits = digits.slice(1);
+    return /^[6-9]\d{9}$/.test(digits) ? digits : '';
+  }
+
+  function formatDialDetails(rawMobile) {
+    var clean10 = normalizeMobileClient(rawMobile);
+    var digits = clean10 || String(rawMobile == null ? '' : rawMobile).replace(/\D/g, '');
+    var e164 = digits.length === 10 ? ('+91' + digits) : (digits ? ('+' + digits) : '');
+    var display = digits.length === 10 ? ('+91 ' + digits) : (digits || 'N/A');
+    return {
+      digits10: clean10 || digits,
+      e164: e164,
+      telHref: e164 ? ('tel:' + e164) : '#',
+      display: display
+    };
+  }
+
+  function copyPhoneNumber(rawMobile) {
+    var dial = formatDialDetails(rawMobile);
+    var copyVal = dial.digits10 || dial.e164;
+    if (!copyVal) {
+      showToast('No valid phone number to copy.', true);
+      return;
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(copyVal)
+        .then(function() {
+          showToast('Copied ' + copyVal + ' for Smartflo');
+        })
+        .catch(function() {
+          fallbackCopyText(copyVal);
+        });
+    } else {
+      fallbackCopyText(copyVal);
+    }
+  }
+
+  function fallbackCopyText(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('Copied ' + text + ' for Smartflo');
+    } catch (err) {
+      showToast('Unable to copy number automatically.', true);
+    }
+    document.body.removeChild(ta);
+  }
+
+  function isHandedOffToSales(lead) {
+    if (!lead) return false;
+    var status = String(lead.lead_status || '').trim();
+    var hasSalesRep = Boolean(String(lead.assigned_sales_id || '').trim());
+    return Boolean(lead.is_handed_off_to_sales || status === 'Site Visit Scheduled' || hasSalesRep);
+  }
+
+  function evaluateBillClient(rawBill) {
+    var raw = repairEncodingClient(rawBill);
+    if (!raw || raw === '-' || raw.toLowerCase() === 'na' || raw.toLowerCase() === 'n/a') {
+      return { status: 'empty', numericValue: null, raw: raw, formatted: '' };
+    }
+    var cleaned = raw.replace(/,/g, '').trim();
+    var hasThousand = /(?:thousand|thousands|\bk\b|\dk\b)/i.test(cleaned);
+    var matches = cleaned.match(/\d+(?:\.\d+)?/g);
+    if (!matches || !matches.length) {
+      return { status: 'non_numeric', numericValue: null, raw: raw, formatted: raw };
+    }
+    var nums = matches.map(function(m) {
+      var v = parseFloat(m);
+      return (hasThousand && v < 100) ? v * 1000 : v;
+    }).filter(function(n) { return !isNaN(n); });
+    if (!nums.length) return { status: 'non_numeric', numericValue: null, raw: raw, formatted: raw };
+
+    var strippedStandard = cleaned
+      .replace(/₹|\brs\.?\b|\binr\b|\brupees?\b|\bto\b|\band\b/gi, ' ')
+      .replace(/\d+(?:\.\d+)?/g, ' ')
+      .replace(/[\-\–\—\/,+~]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    var hasExtraText = strippedStandard.length > 0;
+    var maxVal = Math.max.apply(null, nums);
+    var formattedNums = nums.map(function(v) { return '₹' + Math.round(v).toLocaleString('en-IN'); });
+    var formattedStr = formattedNums.length >= 2 ? (formattedNums[0] + ' - ' + formattedNums[1]) : formattedNums[0];
+
+    if (hasExtraText) {
+      return { status: 'text_numeric', numericValue: maxVal, raw: raw, formatted: maxVal >= 500 ? formattedStr : raw };
+    }
+    if (maxVal < 500) return { status: 'low_bill', numericValue: maxVal, raw: raw, formatted: formattedStr };
+    return { status: 'valid', numericValue: maxVal, raw: raw, formatted: formattedStr };
+  }
+
+  function combineDateAndTime(dateId, selectId, customId) {
+    var d = (el(dateId).value || '').trim();
+    if (!d) return '';
+    var sel = el(selectId).value;
+    var t = sel === 'CUSTOM' ? (el(customId).value || '').trim() : sel;
+    if (!t) t = '10:00';
+    return d + ' ' + (t.length === 5 ? t + ':00' : t);
+  }
+
+  function isRnrOutcomeText(outcomeStr) {
+    var lower = String(outcomeStr || '').toLowerCase();
+    return lower.indexOf('rnr') !== -1 ||
+           lower.indexOf('not connected') !== -1 ||
+           lower.indexOf('no response') !== -1 ||
+           lower.indexOf('busy') !== -1;
+  }
+
+  function getLeadSiteVisitState(lead) {
+    if (!lead) return '';
+    if (lead.is_survey_completed) return 'completed';
+    var status = String(lead.lead_status || '').trim();
+    if (status === 'Won' || status === 'Lost') return '';
+    var hasSalesRep = Boolean(String(lead.assigned_sales_id || '').trim());
+    var today = STATE.todayIST || INIT.todayIST || '';
+    var visitDateOnly = dateOnly(lead.site_visit_at);
+    if (status !== 'Site Visit Scheduled' && !visitDateOnly && !hasSalesRep) {
+      return '';
+    }
+    if ((visitDateOnly && visitDateOnly < today) || (!visitDateOnly && status === 'Site Visit Scheduled')) {
+      return 'overdue';
+    }
+    return 'pending';
+  }
+
+  function recomputeTelecallerKpis() {
+    var todayStr = STATE.todayIST || INIT.todayIST || '';
+    var leads = STATE.leads || [];
+    var logsByLeadId = STATE.logsByLeadId || {};
+    var disqList = (STATE.assignedDisqualifiedLeads || []).filter(function(d) {
+      return String(d.status || '').trim() !== 'Re-Qualified';
+    });
+
+    var activeLeads = leads.filter(function(l) {
+      return l.lead_status !== 'Won' && l.lead_status !== 'Lost';
+    });
+
+    var dueTodayCount = 0;
+    var overdueCount = 0;
+    var newRnrCount = 0;
+    var siteVisitsCount = 0;
+    var siteVisitsPendingCount = 0;
+    var siteVisitsOverdueCount = 0;
+    var siteVisitsCompletedCount = 0;
+
+    leads.forEach(function(lead) {
+      var svState = getLeadSiteVisitState(lead);
+      lead.site_visit_state = svState;
+      if (svState) {
+        siteVisitsCount++;
+        if (svState === 'completed') siteVisitsCompletedCount++;
+        else if (svState === 'overdue') siteVisitsOverdueCount++;
+        else if (svState === 'pending') siteVisitsPendingCount++;
+      }
+    });
+
+    activeLeads.forEach(function(lead) {
+      var status = String(lead.lead_status || '').trim();
+      var handedOff = isHandedOffToSales(lead);
+
+      // Exclude Site Visit Scheduled & Field Sales-assigned leads from Telecaller follow-up / RNR queues
+      if (handedOff) {
+        return;
+      }
+
+      var nextFupDate = dateOnly(lead.next_followup_at);
+      if (nextFupDate) {
+        if (nextFupDate === todayStr) dueTodayCount++;
+        else if (nextFupDate < todayStr) overdueCount++;
+      }
+
+      if (status === 'New') {
+        newRnrCount++;
+      } else if (status === 'Contacted' || status === 'Follow-up') {
+        var leadLogs = logsByLeadId[lead.id] || [];
+        var latestOutcome = leadLogs.length ? String(leadLogs[0].outcome || '') : '';
+        if (isRnrOutcomeText(latestOutcome)) {
+          newRnrCount++;
+        }
+      }
+    });
+
+    var tasksArr = Array.isArray(STATE.assignedTasks) ? STATE.assignedTasks : [];
+    var openTasksCount = tasksArr.filter(function(t) {
+      return String(t.status || 'Pending') !== 'Completed';
+    }).length;
+    STATE.openAssignedTasksCount = openTasksCount;
+
+    STATE.kpis = {
+      assignedTotal: activeLeads.length,
+      followupsTotal: dueTodayCount + overdueCount,
+      dueTodayCount: dueTodayCount,
+      overdueCount: overdueCount,
+      newRnrCount: newRnrCount,
+      siteVisitsCount: siteVisitsCount,
+      siteVisitsPendingCount: siteVisitsPendingCount,
+      siteVisitsOverdueCount: siteVisitsOverdueCount,
+      siteVisitsCompletedCount: siteVisitsCompletedCount,
+      disqualifiedAssignedCount: disqList.length
+    };
+  }
+
+  function populateSalesVisitFilterOptions() {
+    var sel = el('tc-sales-filter');
+    if (!sel) return;
+
+    var visitLeads = (STATE.leads || []).filter(function(l) {
+      return Boolean(getLeadSiteVisitState(l));
+    });
+
+    var countsByRep = {};
+    var nameByRep = {};
+    var unassignedCount = 0;
+
+    (STATE.salesReps || []).forEach(function(rep) {
+      var rid = String(rep.id || '').trim();
+      if (rid) {
+        nameByRep[rid] = rep.full_name;
+        countsByRep[rid] = 0;
+      }
+    });
+
+    visitLeads.forEach(function(l) {
+      var sid = String(l.assigned_sales_id || '').trim();
+      if (!sid) {
+        unassignedCount++;
+      } else {
+        countsByRep[sid] = (countsByRep[sid] || 0) + 1;
+        if (!nameByRep[sid]) {
+          nameByRep[sid] = l.assigned_sales_name || sid;
+        }
+      }
+    });
+
+    var optsHtml = '<option value="ALL">All Field Sales (' + visitLeads.length + ')</option>';
+    Object.keys(nameByRep).sort(function(a, b) {
+      return String(nameByRep[a]).localeCompare(String(nameByRep[b]));
+    }).forEach(function(rid) {
+      var cnt = countsByRep[rid] || 0;
+      optsHtml += '<option value="' + esc(rid) + '">' + esc(nameByRep[rid]) + ' (' + cnt + ')</option>';
+    });
+    if (unassignedCount > 0) {
+      optsHtml += '<option value="UNASSIGNED">Unassigned Sales (' + unassignedCount + ')</option>';
+    }
+
+    sel.innerHTML = optsHtml;
+    if (UI.salesRepFilter !== 'ALL' && UI.salesRepFilter !== 'UNASSIGNED' && !nameByRep[UI.salesRepFilter]) {
+      UI.salesRepFilter = 'ALL';
+    }
+    sel.value = UI.salesRepFilter || 'ALL';
+  }
+
+  function renderVisitSubtabCounts() {
+    var repFilter = UI.salesRepFilter || 'ALL';
+    var allCnt = 0;
+    var pendCnt = 0;
+    var overCnt = 0;
+    var compCnt = 0;
+
+    (STATE.leads || []).forEach(function(l) {
+      var svState = getLeadSiteVisitState(l);
+      if (!svState) return;
+      var sid = String(l.assigned_sales_id || '').trim();
+      if (repFilter === 'UNASSIGNED' && sid) return;
+      if (repFilter !== 'ALL' && repFilter !== 'UNASSIGNED' && sid !== repFilter) return;
+
+      allCnt++;
+      if (svState === 'pending') pendCnt++;
+      else if (svState === 'overdue') overCnt++;
+      else if (svState === 'completed') compCnt++;
+    });
+
+    if (el('count-sv-all')) el('count-sv-all').textContent = String(allCnt);
+    if (el('count-sv-pending')) el('count-sv-pending').textContent = String(pendCnt);
+    if (el('count-sv-overdue')) el('count-sv-overdue').textContent = String(overCnt);
+    if (el('count-sv-completed')) el('count-sv-completed').textContent = String(compCnt);
+
+    document.querySelectorAll('#tc-visit-subtabs .subtab-btn').forEach(function(btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-vsub') === (UI.activeVisitSubtab || 'all'));
+    });
+  }
+
+  function renderTasksPillAndModal() {
+    var tasksArr = Array.isArray(STATE.assignedTasks) ? STATE.assignedTasks : [];
+    var openCount = tasksArr.filter(function(t) {
+      return String(t.status || 'Pending') !== 'Completed';
+    }).length;
+
+    var countEl = el('tc-tasks-count');
+    var pillEl = el('tc-tasks-pill');
+    if (countEl) countEl.textContent = String(openCount);
+    if (pillEl) pillEl.classList.toggle('has-open', openCount > 0);
+
+    var listBox = el('tc-tasks-list');
+    if (!listBox) return;
+
+    if (!tasksArr.length) {
+      listBox.innerHTML = '<div style="padding:18px;text-align:center;color:#64748B;font-size:13px;">No tasks assigned to you right now.</div>';
+      return;
+    }
+
+    listBox.innerHTML = tasksArr.map(function(t) {
+      var st = String(t.status || 'Pending');
+      var isDone = st === 'Completed';
+      var prio = String(t.priority || 'Normal');
+      var prioBadge = prio === 'High' || prio === 'Urgent'
+        ? '<span class="pill pill-lost">' + esc(prio) + '</span>'
+        : '<span class="pill pill-contacted">' + esc(prio) + '</span>';
+      var stBadge = isDone
+        ? '<span class="pill pill-won">Completed</span>'
+        : (st === 'In Progress' ? '<span class="pill pill-follow-up">In Progress</span>' : '<span class="pill pill-pending">Pending</span>');
+
+      return '<div class="tc-task-row' + (isDone ? ' done' : '') + '">' +
+        '<div style="flex:1;min-width:0;">' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">' +
+            '<strong style="font-size:14px;color:#0F172A;">' + esc(t.task_title || 'Assigned Task') + '</strong>' +
+            prioBadge +
+            stBadge +
+          '</div>' +
+          '<div style="font-size:12px;color:#475569;">' +
+            (t.task_type ? ('Type: ' + esc(t.task_type) + ' • ') : '') +
+            (t.lead_code ? ('Lead: <strong>' + esc(t.lead_code) + '</strong> • ') : '') +
+            'From: ' + esc(t.assigned_by_name || 'Manager') +
+            (t.due_at ? (' • Due: ' + esc(t.due_at)) : '') +
+          '</div>' +
+          (t.remarks ? '<div style="font-size:12px;color:#64748B;margin-top:3px;">' + esc(t.remarks) + '</div>' : '') +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;">' +
+          (!isDone && st !== 'In Progress'
+            ? '<button type="button" class="btn btn-outline btn-sm" onclick="TC.setAssignedTaskStatus(\'' + esc(t.id) + '\', \'In Progress\')">Start</button>'
+            : '') +
+          (!isDone
+            ? '<button type="button" class="btn btn-success btn-sm" onclick="TC.setAssignedTaskStatus(\'' + esc(t.id) + '\', \'Completed\')">Mark Done</button>'
+            : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function applyDeltaMutation(res) {
+    if (!res) return;
+    var nextVer = res.versionToken || res.mutationVersion;
+    if (nextVer) STATE.mutationVersion = nextVer;
+
+    if (res.transferredLeadId) {
+      STATE.leads = (STATE.leads || []).filter(function(l) {
+        return String(l.id) !== String(res.transferredLeadId);
+      });
+    }
+
+    if (res.lead && res.lead.id) {
+      var patchedLead = Object.assign({}, res.lead, {
+        is_handed_off_to_sales: isHandedOffToSales(res.lead)
+      });
+      if (res.assignedSalesRep && res.assignedSalesRep.full_name && !patchedLead.assigned_sales_name) {
+        patchedLead.assigned_sales_name = res.assignedSalesRep.full_name;
+      }
+      var list = STATE.leads || [];
+      var foundIdx = -1;
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].id) === String(patchedLead.id)) {
+          foundIdx = i;
+          break;
+        }
+      }
+      if (foundIdx !== -1) {
+        list[foundIdx] = patchedLead;
+      } else {
+        list.unshift(patchedLead);
+      }
+      STATE.leads = list;
+    }
+
+    if (res.log && res.log.lead_id) {
+      if (!STATE.logsByLeadId) STATE.logsByLeadId = {};
+      var arr = STATE.logsByLeadId[res.log.lead_id] || [];
+      if (res.replaceOptimisticLogId) {
+        arr = arr.filter(function(item) {
+          return String(item.id) !== String(res.replaceOptimisticLogId);
+        });
+      }
+      arr.unshift(res.log);
+      STATE.logsByLeadId[res.log.lead_id] = arr;
+    }
+
+    if (res.archivedLeadId) {
+      STATE.leads = (STATE.leads || []).filter(function(l) {
+        return String(l.id) !== String(res.archivedLeadId);
+      });
+    }
+
+    if (res.disqualifiedLead && res.disqualifiedLead.id) {
+      var dList = STATE.assignedDisqualifiedLeads || [];
+      var dIdx = -1;
+      for (var j = 0; j < dList.length; j++) {
+        if (String(dList[j].id) === String(res.disqualifiedLead.id)) {
+          dIdx = j;
+          break;
+        }
+      }
+      if (String(res.disqualifiedLead.status || '') === 'Re-Qualified') {
+        if (dIdx !== -1) dList.splice(dIdx, 1);
+      } else if (dIdx !== -1) {
+        dList[dIdx] = res.disqualifiedLead;
+      }
+      STATE.assignedDisqualifiedLeads = dList;
+    }
+
+    if (Array.isArray(res.assignedTasks)) {
+      STATE.assignedTasks = res.assignedTasks;
+    } else if (res.task && res.task.id) {
+      var tList = Array.isArray(STATE.assignedTasks) ? STATE.assignedTasks.slice() : [];
+      var tIdx = tList.findIndex(function(item) { return String(item.id) === String(res.task.id); });
+      if (tIdx !== -1) {
+        tList[tIdx] = Object.assign({}, tList[tIdx], res.task);
+      }
+      STATE.assignedTasks = tList;
+    }
+    recomputeTelecallerKpis();
+    if (res.kpis && typeof res.kpis === 'object') {
+      STATE.kpis = Object.assign({}, STATE.kpis, res.kpis);
+    }
+
+    hydrateHeaderAndSalesReps();
+    renderKpis();
+    renderTasksPillAndModal();
+    renderCurrentView();
+  }
+
+  function hydrateHeaderAndSalesReps() {
+    var name = STATE.telecallerName || USER.full_name || 'Telecaller';
+    var code = USER.employee_code ? ' (' + USER.employee_code + ')' : '';
+    var territories = USER.assigned_territories ? 'Territories: ' + USER.assigned_territories : 'All Assigned Territories';
+
+    el('tc-hero-title').textContent = 'Welcome back, ' + name;
+    el('tc-user-chip').innerHTML = '<span class="live-dot"></span><span>' + esc(name + code) + '</span>';
+    el('tc-hero-sub').textContent = territories + ' • IST Date: ' + (STATE.todayIST || INIT.todayIST || '') +
+      (STATE.syncedAtIST ? ' • Synced ' + STATE.syncedAtIST.slice(11, 16) : '');
+
+    var repSel = el('call-sales-rep');
+    var prevVal = repSel.value;
+    repSel.innerHTML = '<option value="">Auto-Match by Location Territory</option>';
+    (STATE.salesReps || []).forEach(function(rep) {
+      var opt = document.createElement('option');
+      opt.value = rep.id;
+      opt.textContent = rep.full_name + (rep.assigned_territories ? ' (' + rep.assigned_territories + ')' : '');
+      repSel.appendChild(opt);
+    });
+    if (prevVal) repSel.value = prevVal;
+
+    var tcTransferSel = el('call-transfer-telecaller');
+    if (tcTransferSel) {
+      var prevTcVal = tcTransferSel.value;
+      var myId = String(USER.id || '').trim();
+      var peerTcs = (STATE.telecallers || []).filter(function(tc) {
+        return String(tc.id || '').trim() !== myId;
+      });
+      tcTransferSel.innerHTML = '<option value="">-- Select Telecaller --</option>' +
+        peerTcs.map(function(tc) {
+          var terrText = tc.assigned_territories ? (' — ' + tc.assigned_territories) : '';
+          return '<option value="' + esc(tc.id) + '">' + esc(tc.full_name + terrText) + '</option>';
+        }).join('');
+      if (prevTcVal) tcTransferSel.value = prevTcVal;
+    }
+  }
+
+  function renderKpis() {
+    var k = STATE.kpis || {};
+    var dueToday = k.dueTodayCount || 0;
+    var overdue = k.overdueCount || 0;
+
+    el('kpi-assigned').textContent = k.assignedTotal || 0;
+    el('kpi-followups').textContent = k.followupsTotal || 0;
+    el('kpi-followups-meta').innerHTML =
+      '<span class="kpi-sub-amber">' + dueToday + ' Due Today</span>' +
+      '<span class="kpi-sub-sep">•</span>' +
+      '<span class="kpi-sub-red">' + overdue + ' Overdue</span>';
+
+    el('kpi-new-rnr').textContent = k.newRnrCount || 0;
+    el('kpi-site-visits').textContent = k.siteVisitsCount || 0;
+    if (el('kpi-site-visits-meta')) {
+      el('kpi-site-visits-meta').innerHTML =
+        '<span class="kpi-sub-amber">' + (k.siteVisitsPendingCount || 0) + ' Pending</span>' +
+        '<span class="kpi-sub-sep">•</span>' +
+        '<span class="kpi-sub-red">' + (k.siteVisitsOverdueCount || 0) + ' Overdue</span>' +
+        '<span class="kpi-sub-sep">•</span>' +
+        '<span class="kpi-sub-green">' + (k.siteVisitsCompletedCount || 0) + ' Done</span>';
+    }
+
+    el('count-active-total').textContent = k.assignedTotal || 0;
+    el('count-disqualified').textContent = k.disqualifiedAssignedCount || 0;
+    el('count-due-today').textContent = dueToday;
+    el('count-overdue').textContent = overdue;
+
+    populateSalesVisitFilterOptions();
+    renderVisitSubtabCounts();
+
+    el('mode-btn-active').classList.toggle('active', UI.workspace === 'active');
+    el('mode-btn-disq').classList.toggle('active', UI.workspace === 'disqualified');
+
+    document.querySelectorAll('.kpi-card').forEach(function(card) {
+      card.classList.toggle('active', UI.workspace === 'active' && card.getAttribute('data-kpi') === UI.activeKpi);
+    });
+    el('tc-subtabs').style.display = (UI.workspace === 'active' && UI.activeKpi === 'followups') ? 'inline-flex' : 'none';
+    if (el('tc-visit-subtabs')) {
+      el('tc-visit-subtabs').style.display = (UI.workspace === 'active' && UI.activeKpi === 'site_visits') ? 'inline-flex' : 'none';
+    }
+    if (el('tc-sales-filter')) {
+      el('tc-sales-filter').style.display = (UI.workspace === 'active' && UI.activeKpi === 'site_visits') ? 'block' : 'none';
+    }
+    el('tc-status-filter').style.display = UI.workspace === 'active' ? 'block' : 'none';
+  }
+
+  function matchesKpiBucket(lead) {
+    var status = String(lead.lead_status || '').trim();
+    var isClosed = status === 'Won' || status === 'Lost';
+    var handedOff = isHandedOffToSales(lead);
+    var today = STATE.todayIST || INIT.todayIST || '';
+    var fupDate = dateOnly(lead.next_followup_at);
+
+    if (UI.activeKpi === 'assigned') return !isClosed;
+    if (UI.activeKpi === 'followups') {
+      if (isClosed || handedOff || !fupDate) return false;
+      return UI.activeSubtab === 'due_today' ? fupDate === today : fupDate < today;
+    }
+    if (UI.activeKpi === 'new_rnr') {
+      if (isClosed || handedOff) return false;
+      if (status === 'New') return true;
+      if (status === 'Contacted' || status === 'Follow-up') {
+        var logs = (STATE.logsByLeadId || {})[lead.id] || [];
+        var last = logs.length ? String(logs[0].outcome || '') : '';
+        return isRnrOutcomeText(last);
+      }
+      return false;
+    }
+    if (UI.activeKpi === 'site_visits') {
+      var svState = getLeadSiteVisitState(lead);
+      if (!svState) return false;
+      var repFilter = UI.salesRepFilter || 'ALL';
+      var sid = String(lead.assigned_sales_id || '').trim();
+      if (repFilter === 'UNASSIGNED' && sid) return false;
+      if (repFilter !== 'ALL' && repFilter !== 'UNASSIGNED' && sid !== repFilter) return false;
+      var vSub = UI.activeVisitSubtab || 'all';
+      if (vSub !== 'all' && svState !== vSub) return false;
+      return true;
+    }
+    return true;
+  }
+
+  function renderLeads() {
+    var query = (el('tc-search').value || '').trim().toLowerCase();
+    var statusFilter = el('tc-status-filter').value || 'ALL';
+    var today = STATE.todayIST || INIT.todayIST || '';
+
+    var filtered = (STATE.leads || []).filter(function(lead) {
+      if (statusFilter !== 'ALL' && lead.lead_status !== statusFilter) return false;
+      if (statusFilter === 'ALL' && !matchesKpiBucket(lead)) return false;
+      if (UI.activeKpi === 'site_visits' && statusFilter !== 'ALL') {
+        var repFilter = UI.salesRepFilter || 'ALL';
+        var sid = String(lead.assigned_sales_id || '').trim();
+        if (repFilter === 'UNASSIGNED' && sid) return false;
+        if (repFilter !== 'ALL' && repFilter !== 'UNASSIGNED' && sid !== repFilter) return false;
+      }
+      if (!query) return true;
+      var hay = [lead.lead_code, cleanNameClient(lead.customer_name), lead.mobile_number, lead.location, lead.address, lead.assigned_sales_name, formatBillClient(lead.monthly_electricity_bill)].join(' ').toLowerCase();
+      return hay.indexOf(query) !== -1;
+    });
+
+    var container = el('tc-lead-list');
+    if (!filtered.length) {
+      container.innerHTML = '<div class="surface-card empty-state">No leads match this view. Click <strong>+ Add Lead</strong> or switch KPI cards above.</div>';
+      return;
+    }
+
+    container.innerHTML = filtered.map(function(lead) {
+      var expanded = Boolean(UI.expandedIds[lead.id]);
+      var isDeepTarget = UI.highlightedLeadId && String(lead.id) === UI.highlightedLeadId;
+      var logs = (STATE.logsByLeadId || {})[lead.id] || [];
+      var handedOff = isHandedOffToSales(lead);
+      var fupDate = dateOnly(lead.next_followup_at);
+      var isOverdue = !handedOff && fupDate && fupDate < today && lead.lead_status !== 'Won' && lead.lead_status !== 'Lost';
+      var isDueToday = !handedOff && fupDate && fupDate === today && lead.lead_status !== 'Won' && lead.lead_status !== 'Lost';
+      var dial = formatDialDetails(lead.mobile_number);
+      var displayName = cleanNameClient(lead.customer_name);
+      var displayBill = formatBillClient(lead.monthly_electricity_bill);
+      var displayLoc = repairEncodingClient(lead.location || 'N/A');
+
+      var logsHtml = logs.length ? logs.map(function(lg) {
+        return '<div style="padding:9px 11px; background:#FFFFFF; border:1px solid var(--border-light); border-radius:8px;">' +
+          '<div style="display:flex; justify-content:space-between; gap:8px; font-size:12px; font-weight:600;">' +
+            '<span>' + esc(lg.outcome) + ' → ' + esc(lg.new_status) + '</span>' +
+            '<span style="color:var(--text-soft); white-space:nowrap;">' + esc(lg.created_at) + '</span>' +
+          '</div>' +
+          '<div style="font-size:12px; color:var(--text-muted); margin-top:3px;">' + esc(lg.remarks || 'No remarks') + '</div>' +
+        '</div>';
+      }).join('') : '<div style="font-size:12px; color:var(--text-soft);">No call logs recorded yet.</div>';
+
+      var cardStyle = isDeepTarget ? ' style="border-color:#2563EB;box-shadow:0 0 0 2px rgba(37,99,235,0.2);"' : '';
+      var salesChipLabel = lead.assigned_sales_name ? ('Field Sales: ' + lead.assigned_sales_name) : 'Handed to Field Sales';
+      var svState = getLeadSiteVisitState(lead);
+      var svPillHtml = '';
+      if (svState === 'completed') {
+        svPillHtml = '<span class="tc-sv-pill done">✓ Visit Completed</span>';
+      } else if (svState === 'overdue') {
+        svPillHtml = '<span class="tc-sv-pill overdue">🚨 Visit Overdue</span>';
+      } else if (svState === 'pending') {
+        svPillHtml = '<span class="tc-sv-pill pending">⏳ Visit Pending</span>';
+      }
+
+      return '<article id="tc-lead-card-' + esc(lead.id) + '" class="lead-card' + (expanded ? ' expanded' : '') + '"' + cardStyle + '>' +
+        '<div class="lead-card-header" onclick="TC.toggleExpand(\'' + esc(lead.id) + '\')">' +
+          '<div style="display:flex; flex-direction:column; gap:4px; flex:1; min-width:220px;">' +
+            '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+              '<span style="font-weight:700; color:var(--blue-700); font-size:12px;">' + esc(lead.lead_code) + '</span>' +
+              '<strong style="font-size:15px;">' + esc(displayName) + '</strong>' +
+              '<span class="' + pillClass(lead.lead_status) + '">' + esc(lead.lead_status) + '</span>' +
+              (handedOff ? '<span class="tc-handed-chip">' + esc(salesChipLabel) + '</span>' : '') +
+              svPillHtml +
+              (isOverdue ? '<span class="pill pill-overdue">OVERDUE</span>' : '') +
+              (isDueToday ? '<span class="pill pill-follow-up">DUE TODAY</span>' : '') +
+            '</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); display:flex; flex-wrap:wrap; gap:8px; align-items:center;">' +
+              '<span>📍 ' + esc(displayLoc) + '</span>' +
+              '<span>• 📱 <a class="phone-dial-link" href="' + esc(dial.telHref) + '" target="_top" onclick="event.stopPropagation()">' + esc(dial.display) + '</a></span>' +
+              '<button type="button" class="tc-copy-phone-btn" title="Copy number for Smartflo" onclick="event.stopPropagation(); TC.copyPhone(\'' + esc(dial.digits10) + '\')">Copy</button>' +
+              (displayBill ? '<span>• 💡 ' + esc(displayBill) + '</span>' : '') +
+              (!handedOff && lead.next_followup_at ? '<span>• ⏰ ' + esc(lead.next_followup_at) + '</span>' : '') +
+              (lead.site_visit_at ? '<span>• 📅 Visit: ' + esc(lead.site_visit_at) + '</span>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="lead-card-actions" onclick="event.stopPropagation()">' +
+            '<a class="btn btn-outline btn-sm" href="' + esc(dial.telHref) + '" target="_top">📞 Call Now</a>' +
+            '<button type="button" class="btn btn-primary btn-sm" onclick="TC.openCallModal(\'' + esc(lead.id) + '\')">Log Outcome</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="lead-card-body">' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border-light);">' +
+            '<span style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Lead Details</span>' +
+            '<div style="display:flex; gap:8px;">' +
+              '<button type="button" class="icon-btn" title="Edit Lead Details" aria-label="Edit Lead" onclick="TC.openEditModal(\'' + esc(lead.id) + '\')">' +
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' +
+              '</button>' +
+              '<button type="button" class="icon-btn danger" title="Delete & Archive Lead" aria-label="Delete Lead" onclick="TC.openArchiveModal(\'' + esc(lead.id) + '\')">' +
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="grid-2" style="margin-bottom:14px; font-size:13px;">' +
+            '<div><strong>Monthly Electricity Bill:</strong> ' + esc(displayBill || 'Not captured') + '</div>' +
+            '<div><strong>Capacity (kW):</strong> ' + (lead.system_capacity_kw ? esc(lead.system_capacity_kw) + ' kW' : 'Not set') + '</div>' +
+            '<div><strong>Address / PIN:</strong> ' + esc(repairEncodingClient(lead.address || 'Not captured')) + '</div>' +
+            '<div><strong>Lead Source:</strong> ' + esc(lead.lead_source || 'Direct') + '</div>' +
+            '<div><strong>Field Sales Assigned:</strong> ' + esc(lead.assigned_sales_name || 'Not assigned') + '</div>' +
+            '<div><strong>Site Visit Status:</strong> ' + esc(svState === 'completed' ? ('Completed' + (lead.survey_completed_at ? ' (' + lead.survey_completed_at + ')' : '')) : (svState === 'overdue' ? 'Overdue' : (svState === 'pending' ? 'Pending' : 'Not scheduled'))) + '</div>' +
+            '<div><strong>Site Visit Scheduled:</strong> ' + esc(lead.site_visit_at || 'Not scheduled') + '</div>' +
+            '<div><strong>Requirements:</strong> ' + esc(repairEncodingClient(lead.solar_requirements || 'None')) + '</div>' +
+          '</div>' +
+          '<div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase;">Call History (' + logs.length + ')</div>' +
+          '<div class="logs-scroll-box">' + logsHtml + '</div>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }
+
+  function renderDisqualifiedLeads() {
+    var query = (el('tc-search').value || '').trim().toLowerCase();
+    var list = (STATE.assignedDisqualifiedLeads || []).filter(function(d) {
+      if (String(d.status || '').trim() === 'Re-Qualified') return false;
+      if (!query) return true;
+      var hay = [d.customer_name, d.mobile_number, d.location, d.disqualification_reason, d.notes, d.monthly_electricity_bill].join(' ').toLowerCase();
+      return hay.indexOf(query) !== -1;
+    });
+
+    var container = el('tc-disq-list');
+    if (!list.length) {
+      container.innerHTML = '<div class="surface-card empty-state">No assigned disqualified leads waiting in your free-time queue.</div>';
+      return;
+    }
+
+    container.innerHTML = list.map(function(d) {
+      var dial = formatDialDetails(d.mobile_number);
+      return '<article class="lead-card">' +
+        '<div class="lead-card-header" style="cursor:default;">' +
+          '<div style="display:flex; flex-direction:column; gap:4px; flex:1; min-width:220px;">' +
+            '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+              '<strong style="font-size:15px;">' + esc(cleanNameClient(d.customer_name || 'Customer')) + '</strong>' +
+              '<span class="pill pill-lost">' + esc(d.disqualification_reason || 'Disqualified') + '</span>' +
+              (d.status ? '<span class="pill pill-pending">' + esc(d.status) + '</span>' : '') +
+            '</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); display:flex; flex-wrap:wrap; gap:8px; align-items:center;">' +
+              '<span>📍 ' + esc(repairEncodingClient(d.location || 'Area N/A')) + '</span>' +
+              '<span>• 📱 <a class="phone-dial-link" href="' + esc(dial.telHref) + '" target="_top">' + esc(dial.display) + '</a></span>' +
+              '<button type="button" class="tc-copy-phone-btn" title="Copy number for Smartflo" onclick="TC.copyPhone(\'' + esc(dial.digits10) + '\')">Copy</button>' +
+              (d.monthly_electricity_bill ? '<span>• 💡 Bill: ' + esc(formatBillClient(d.monthly_electricity_bill)) + '</span>' : '') +
+              (d.lead_source ? '<span>• Source: ' + esc(d.lead_source) + '</span>' : '') +
+            '</div>' +
+            (d.notes ? '<div style="font-size:12px; color:#334155; margin-top:3px;"><strong>Notes:</strong> ' + esc(repairEncodingClient(d.notes)) + '</div>' : '') +
+          '</div>' +
+          '<div class="lead-card-actions">' +
+            '<a class="btn btn-outline btn-sm" href="' + esc(dial.telHref) + '" target="_top">📞 Call Now</a>' +
+            '<button type="button" class="btn btn-success btn-sm" onclick="TC.openRequalifyModal(\'' + esc(d.id) + '\')">Re-Qualify / Log Call</button>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }
+
+  function renderCurrentView() {
+    el('tc-lead-list').style.display = UI.workspace === 'active' ? 'flex' : 'none';
+    el('tc-disq-section').style.display = UI.workspace === 'disqualified' ? 'block' : 'none';
+    if (UI.workspace === 'active') renderLeads();
+    else renderDisqualifiedLeads();
+  }
+
+  function applyState(newState, isBackground) {
+    if (!newState) return;
+    if (isBackground && (isUserBusyGuard() || (UI.inFlightMutations || 0) > 0)) {
+      UI.pendingBackgroundState = newState;
+      return;
+    }
+    STATE = newState;
+    if (!STATE.mutationVersion && STATE.versionToken) {
+      STATE.mutationVersion = STATE.versionToken;
+    }
+    UI.pendingBackgroundState = null;
+    recomputeTelecallerKpis();
+    hydrateHeaderAndSalesReps();
+    renderKpis();
+    renderTasksPillAndModal();
+    renderCurrentView();
+  }
+
+  function applyTelecallerDeepLinkHydration() {
+    var targetLeadId = String((DEEP_LINK && DEEP_LINK.leadId) || '').trim();
+    if (!targetLeadId) return;
+
+    var found = (STATE.leads || []).find(function(l) {
+      return String(l.id) === targetLeadId;
+    });
+    if (!found) return;
+
+    UI.workspace = 'active';
+    UI.activeKpi = 'assigned';
+    if (el('tc-status-filter')) el('tc-status-filter').value = 'ALL';
+    UI.expandedIds[found.id] = true;
+    UI.highlightedLeadId = String(found.id);
+
+    renderKpis();
+    renderCurrentView();
+
+    setTimeout(function() {
+      var cardEl = document.getElementById('tc-lead-card-' + found.id);
+      if (cardEl && typeof cardEl.scrollIntoView === 'function') {
+        cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+  }
+
+  window.kypasTeardownPortal = function() {
+    if (UI.syncTimerId) {
+      clearInterval(UI.syncTimerId);
+      UI.syncTimerId = null;
+    }
+  };
+
+  function startRealtimeSync() {
+    if (UI.syncTimerId) clearInterval(UI.syncTimerId);
+    UI.syncTimerId = setInterval(function() {
+      if (document.hidden || UI.isSyncing || (UI.inFlightMutations || 0) > 0) return;
+      UI.isSyncing = true;
+      google.script.run
+        .withSuccessHandler(function(res) {
+          UI.isSyncing = false;
+          if (!res || !res.success) {
+            handleAuthGuard(res);
+            return;
+          }
+          var serverToken = res.versionToken || res.mutationVersion;
+          if (res.unchanged) {
+            if (serverToken) STATE.mutationVersion = serverToken;
+            return;
+          }
+          if (res.state && res.state.kpis) {
+            applyState(res.state, true);
+          }
+        })
+        .withFailureHandler(function(err) {
+          UI.isSyncing = false;
+          handleAuthGuard(err);
+        })
+        .syncTelecallerPortalData(USER.id || '', STATE.mutationVersion || '', getSessionToken());
+    }, 25000);
+  }
+
+  window.TC = {
+    copyPhone: copyPhoneNumber,
+    switchWorkspace: function(mode) {
+      UI.workspace = (mode === 'disqualified') ? 'disqualified' : 'active';
+      renderKpis();
+      renderCurrentView();
+    },
+    selectKpi: function(kpiKey) {
+      UI.workspace = 'active';
+      UI.activeKpi = kpiKey;
+      el('tc-status-filter').value = 'ALL';
+      renderKpis();
+      renderCurrentView();
+    },
+    selectSubtab: function(sub) {
+      UI.activeSubtab = sub;
+      document.querySelectorAll('#tc-subtabs .subtab-btn').forEach(function(btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-subtab') === sub);
+      });
+      renderCurrentView();
+    },
+    selectVisitSubtab: function(vSub) {
+      UI.activeVisitSubtab = vSub || 'all';
+      renderVisitSubtabCounts();
+      renderCurrentView();
+    },
+    onSalesFilterChange: function() {
+      var sel = el('tc-sales-filter');
+      UI.salesRepFilter = sel ? (sel.value || 'ALL') : 'ALL';
+      renderVisitSubtabCounts();
+      renderCurrentView();
+    },
+    toggleExpand: function(leadId) {
+      UI.expandedIds[leadId] = !UI.expandedIds[leadId];
+      renderCurrentView();
+    },
+    renderCurrentView: renderCurrentView,
+    renderLeads: renderLeads,
+    openModal: function(id) {
+      var node = el(id);
+      if (node) node.classList.add('open');
+    },
+    closeModal: function(id) {
+      var node = el(id);
+      if (node) node.classList.remove('open');
+      if (!isUserBusyGuard() && (UI.inFlightMutations || 0) === 0 && UI.pendingBackgroundState) {
+        applyState(UI.pendingBackgroundState, false);
+      }
+    },
+
+    /* MODAL 7: Manager-Assigned Tasks Checklist */
+    openTasksModal: function() {
+      renderTasksPillAndModal();
+      this.openModal('modal-assigned-tasks');
+    },
+    setAssignedTaskStatus: function(taskId, newStatus) {
+      if (!taskId) return;
+      UI.inFlightMutations = (UI.inFlightMutations || 0) + 1;
+      google.script.run
+        .withSuccessHandler(function(res) {
+          UI.inFlightMutations = Math.max(0, (UI.inFlightMutations || 1) - 1);
+          if (!res || !res.success) {
+            if (handleAuthGuard(res)) return;
+            showToast((res && res.error) || 'Could not update task status.', true);
+            return;
+          }
+          applyDeltaMutation(res);
+          showToast(newStatus === 'Completed' ? 'Task marked completed!' : 'Task started.');
+          if (!isUserBusyGuard() && UI.inFlightMutations === 0 && UI.pendingBackgroundState) {
+            applyState(UI.pendingBackgroundState, false);
+          }
+        })
+        .withFailureHandler(function(err) {
+          UI.inFlightMutations = Math.max(0, (UI.inFlightMutations || 1) - 1);
+          if (handleAuthGuard(err)) return;
+          showToast(err && err.message ? err.message : 'Server error updating task.', true);
+        })
+        .telecallerUpdateAssignedTask(taskId, newStatus, '', USER.id || '', getSessionToken());
+    },
+
+    toggleCustomTime: function(selectId, customInputId) {
+      var isCustom = el(selectId).value === 'CUSTOM';
+      var inp = el(customInputId);
+      inp.style.display = isCustom ? 'block' : 'none';
+      inp.required = isCustom;
+    },
+    toggleCustomBill: function(selectId, customInputId) {
+      var isCustom = el(selectId).value === 'CUSTOM';
+      var inp = el(customInputId);
+      inp.style.display = isCustom ? 'block' : 'none';
+      inp.required = isCustom;
+    },
+
+    /* MODAL 1: Expanded Call Outcome, Site Visit Auto-Sync & Collapsible Analytics-Safe Transfer */
+    toggleTransferPanel: function(forceOpen) {
+      var panel = el('tc-transfer-panel');
+      var toggleBtn = el('btn-toggle-transfer');
+      var caret = el('tc-transfer-caret');
+      if (!panel) return;
+
+      var isCurrentlyOpen = panel.style.display !== 'none' && panel.style.display !== '';
+      var shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !isCurrentlyOpen;
+
+      panel.style.display = shouldOpen ? 'block' : 'none';
+      if (toggleBtn) {
+        toggleBtn.classList.toggle('expanded', shouldOpen);
+        toggleBtn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      }
+      if (caret) {
+        caret.textContent = shouldOpen ? '▴' : '▾';
+      }
+
+      if (shouldOpen) {
+        var sel = el('call-transfer-telecaller');
+        if (sel) setTimeout(function() { sel.focus(); }, 40);
+      } else {
+        if (el('call-transfer-telecaller')) el('call-transfer-telecaller').value = '';
+        if (el('call-transfer-reason')) el('call-transfer-reason').value = '';
+      }
+    },
+    openCallModal: function(leadId) {
+      var lead = (STATE.leads || []).find(function(l) { return l.id === leadId; });
+      if (!lead) return;
+      el('form-log-call').reset();
+      var customOutInp = el('call-outcome-custom');
+      if (customOutInp) {
+        customOutInp.style.display = 'none';
+        customOutInp.required = false;
+        customOutInp.value = '';
+      }
+      this.toggleTransferPanel(false);
+      el('call-fup-time-custom').style.display = 'none';
+      el('call-visit-time-custom').style.display = 'none';
+      el('call-lead-id').value = lead.id;
+      el('modal-call-subtitle').textContent = lead.lead_code + ' • ' + cleanNameClient(lead.customer_name) + ' (+91 ' + lead.mobile_number + ')';
+      this.handleOutcomeChange();
+      this.openModal('modal-log-call');
+    },
+    submitTransferLead: function() {
+      var leadId = el('call-lead-id').value;
+      var targetTcSel = el('call-transfer-telecaller');
+      var targetTcId = targetTcSel ? String(targetTcSel.value || '').trim() : '';
+      var transferReason = el('call-transfer-reason') ? String(el('call-transfer-reason').value || '').trim() : '';
+
+      if (!leadId) return;
+      if (!targetTcId) {
+        showToast('Please select a target Telecaller to transfer this lead.', true);
+        if (targetTcSel) targetTcSel.focus();
+        return;
+      }
+
+      var targetTcObj = (STATE.telecallers || []).find(function(t) {
+        return String(t.id || '').trim() === targetTcId;
+      });
+      var targetName = targetTcObj ? targetTcObj.full_name : 'selected Telecaller';
+
+      var btn = el('btn-transfer-lead');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Transferring...';
+      }
+      UI.inFlightMutations = (UI.inFlightMutations || 0) + 1;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          UI.inFlightMutations = Math.max(0, (UI.inFlightMutations || 1) - 1);
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Confirm Transfer';
+          }
+          if (!res || !res.success) {
+            if (handleAuthGuard(res)) return;
+            showToast((res && res.error) || 'Could not transfer lead.', true);
+            return;
+          }
+          delete UI.expandedIds[leadId];
+          TC.toggleTransferPanel(false);
+          TC.closeModal('modal-log-call');
+          applyDeltaMutation({
+            transferredLeadId: leadId,
+            kpis: res.kpis || null,
+            versionToken: res.versionToken,
+            mutationVersion: res.mutationVersion
+          });
+          showToast('Lead transferred to ' + targetName + '.');
+          if (!isUserBusyGuard() && UI.inFlightMutations === 0 && UI.pendingBackgroundState) {
+            applyState(UI.pendingBackgroundState, false);
+          }
+        })
+        .withFailureHandler(function(err) {
+          UI.inFlightMutations = Math.max(0, (UI.inFlightMutations || 1) - 1);
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Confirm Transfer';
+          }
+          if (handleAuthGuard(err)) return;
+          showToast(err && err.message ? err.message : 'Server error while transferring lead.', true);
+        })
+        .telecallerTransferLead(leadId, targetTcId, transferReason, USER.id || '', getSessionToken());
+    },
+    handleOutcomeChange: function() {
+      var out = el('call-outcome').value;
+      var statusSel = el('call-new-status');
+      var customOutInp = el('call-outcome-custom');
+
+      if (customOutInp) {
+        var isCustomOut = (out === 'CUSTOM');
+        customOutInp.style.display = isCustomOut ? 'block' : 'none';
+        customOutInp.required = isCustomOut;
+        if (isCustomOut) customOutInp.focus();
+      }
+
+      if (out === 'Connected - Qualified' || out === 'Connected - Interested') {
+        statusSel.value = 'Interested';
+      } else if (out === 'Site Visit Scheduled') {
+        statusSel.value = 'Site Visit Scheduled';
+      } else if (out === 'Connected - Follow-up') {
+        statusSel.value = 'Follow-up';
+      } else if (out === 'Connected - Not Interested' || out === 'Invalid / Wrong Number') {
+        statusSel.value = 'Lost';
+      } else if (out === 'Not Connected / RNR') {
+        statusSel.value = 'Contacted';
+      } else {
+        statusSel.value = 'Contacted';
+      }
+      this.toggleVisitFields();
+    },
+    toggleVisitFields: function() {
+      var isVisit = el('call-new-status').value === 'Site Visit Scheduled';
+      el('group-visit-date').style.display = isVisit ? 'flex' : 'none';
+      el('group-visit-time').style.display = isVisit ? 'flex' : 'none';
+      el('group-sales-rep').style.display = isVisit ? 'flex' : 'none';
+      el('call-visit-date').required = isVisit;
+
+      el('group-fup-date').style.display = isVisit ? 'none' : 'flex';
+      el('group-fup-time').style.display = isVisit ? 'none' : 'flex';
+    },
+    submitCallLog: function(e) {
+      e.preventDefault();
+      var leadId = el('call-lead-id').value;
+      var existingLead = (STATE.leads || []).find(function(l) { return String(l.id) === String(leadId); });
+      if (!existingLead) return;
+
+      var rawOutcome = el('call-outcome').value;
+      var resolvedOutcome = rawOutcome === 'CUSTOM'
+        ? repairEncodingClient(el('call-outcome-custom').value)
+        : rawOutcome;
+
+      if (!resolvedOutcome) {
+        showToast('Please enter a custom call outcome.', true);
+        if (el('call-outcome-custom')) el('call-outcome-custom').focus();
+        return;
+      }
+
+      var newStatus = el('call-new-status').value;
+      if (rawOutcome === 'Site Visit Scheduled') {
+        newStatus = 'Site Visit Scheduled';
+      }
+      var isVisitScheduled = (newStatus === 'Site Visit Scheduled');
+      var selectedSalesId = isVisitScheduled ? el('call-sales-rep').value : existingLead.assigned_sales_id;
+
+      var selectedSalesName = existingLead.assigned_sales_name || '';
+      if (isVisitScheduled && selectedSalesId) {
+        var repMatch = (STATE.salesReps || []).find(function(r) { return String(r.id) === String(selectedSalesId); });
+        if (repMatch) selectedSalesName = repMatch.full_name;
+      }
+
+      var payload = {
+        lead_id: leadId,
+        outcome: resolvedOutcome,
+        new_status: newStatus,
+        next_followup_at: isVisitScheduled ? '' : combineDateAndTime('call-fup-date', 'call-fup-time-select', 'call-fup-time-custom'),
+        site_visit_at: isVisitScheduled ? combineDateAndTime('call-visit-date', 'call-visit-time-select', 'call-visit-time-custom') : existingLead.site_visit_at,
+        assigned_sales_id: selectedSalesId,
+        remarks: el('call-remarks').value.trim()
+      };
+
+      var prevLeadSnapshot = Object.assign({}, existingLead);
+      var prevLogsSnapshot = ((STATE.logsByLeadId || {})[leadId] || []).slice();
+
+      var isClosedStatus = (payload.new_status === 'Won' || payload.new_status === 'Lost');
+      var optLogId = 'OPT-' + Date.now();
+      var optimisticLead = Object.assign({}, existingLead, {
+        lead_status: payload.new_status,
+        next_followup_at: (isClosedStatus || isVisitScheduled) ? '' : (payload.next_followup_at || existingLead.next_followup_at),
+        site_visit_at: payload.site_visit_at || existingLead.site_visit_at,
+        assigned_sales_id: selectedSalesId || existingLead.assigned_sales_id,
+        assigned_sales_name: selectedSalesName,
+        is_handed_off_to_sales: Boolean(isVisitScheduled || selectedSalesId || existingLead.assigned_sales_id),
+        updated_at: 'Just now'
+      });
+      var optimisticLog = {
+        id: optLogId,
+        lead_id: leadId,
+        lead_code: existingLead.lead_code,
+        outcome: payload.outcome,
+        new_status: payload.new_status,
+        remarks: payload.remarks,
+        created_at: 'Just now'
+      };
+
+      UI.inFlightMutations = (UI.inFlightMutations || 0) + 1;
+      TC.closeModal('modal-log-call');
+      applyDeltaMutation({ lead: optimisticLead, log: optimisticLog });
+      showToast('Log saved');
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          UI.inFlightMutations = Math.max(0, (UI.inFlightMutations || 1) - 1);
+          if (!res || !res.success) {
+            applyDeltaMutation({ lead: prevLeadSnapshot });
+            if (!STATE.logsByLeadId) STATE.logsByLeadId = {};
+            STATE.logsByLeadId[leadId] = prevLogsSnapshot;
+            recomputeTelecallerKpis();
+            renderKpis();
+            renderCurrentView();
+            if (handleAuthGuard(res)) return;
+            showToast((res && res.error) || 'Failed to save call log.', true);
+            return;
+          }
+          applyDeltaMutation({
+            lead: res.lead,
+            log: res.log,
+            assignedSalesRep: res.assignedSalesRep || null,
+            replaceOptimisticLogId: optLogId,
+            kpis: res.kpis || null,
+            versionToken: res.versionToken,
+            mutationVersion: res.mutationVersion
+          });
+          if (res.assignedSalesRep && res.assignedSalesRep.full_name) {
+            showToast('Assigned Field Sales: ' + res.assignedSalesRep.full_name);
+          }
+          if (!isUserBusyGuard() && UI.inFlightMutations === 0 && UI.pendingBackgroundState) {
+            applyState(UI.pendingBackgroundState, false);
+          }
+        })
+        .withFailureHandler(function(err) {
+          UI.inFlightMutations = Math.max(0, (UI.inFlightMutations || 1) - 1);
+          applyDeltaMutation({ lead: prevLeadSnapshot });
+          if (!STATE.logsByLeadId) STATE.logsByLeadId = {};
+          STATE.logsByLeadId[leadId] = prevLogsSnapshot;
+          recomputeTelecallerKpis();
+          renderKpis();
+          renderCurrentView();
+          if (handleAuthGuard(err)) return;
+          showToast(err && err.message ? err.message : 'Server error while saving log.', true);
+        })
+        .telecallerLogCall(payload, USER.id || '', getSessionToken());
+    },
+
+    /* MODAL 2: + Add Single Lead */
+    openAddLeadModal: function() {
+      el('form-add-lead').reset();
+      el('new-bill-custom').style.display = 'none';
+      this.openModal('modal-add-lead');
+    },
+    submitNewLead: function(e) {
+      e.preventDefault();
+      var btn = el('btn-submit-lead');
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+
+      var billSel = el('new-bill-select').value;
+      var billVal = billSel === 'CUSTOM' ? el('new-bill-custom').value.trim() : billSel;
+
+      var payload = {
+        customer_name: cleanNameClient(el('new-customer-name').value),
+        mobile_number: el('new-mobile').value.trim(),
+        location: repairEncodingClient(el('new-location').value),
+        lead_source: el('new-source').value,
+        monthly_electricity_bill: formatBillClient(billVal),
+        system_capacity_kw: el('new-capacity').value,
+        address: repairEncodingClient(el('new-address').value),
+        solar_requirements: repairEncodingClient(el('new-requirements').value)
+      };
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false;
+          btn.textContent = 'Create Lead';
+          if (!res || !res.success) {
+            if (handleAuthGuard(res)) return;
+            var dupMsg = res && res.isDuplicate && res.existingLead
+              ? 'Duplicate mobile! Already exists as ' + res.existingLead.lead_code + ' (' + res.existingLead.customer_name + ')'
+              : ((res && res.error) || 'Could not create lead.');
+            showToast(dupMsg, true);
+            return;
+          }
+          TC.closeModal('modal-add-lead');
+          UI.workspace = 'active';
+          applyDeltaMutation(res);
+          showToast('Created lead ' + res.lead.lead_code);
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.textContent = 'Create Lead';
+          if (handleAuthGuard(err)) return;
+          showToast(err && err.message ? err.message : 'Server error.', true);
+        })
+        .telecallerCreateLead(payload, USER.id || '', getSessionToken());
+    },
+
+    /* MODAL 3: Edit Lead Details */
+    openEditModal: function(leadId) {
+      var lead = (STATE.leads || []).find(function(l) { return l.id === leadId; });
+      if (!lead) return;
+      el('edit-lead-id').value = lead.id;
+      el('modal-edit-subtitle').textContent = lead.lead_code + ' • Status: ' + lead.lead_status;
+      el('edit-customer-name').value = cleanNameClient(lead.customer_name || '');
+      el('edit-mobile').value = lead.mobile_number || '';
+      el('edit-location').value = repairEncodingClient(lead.location || '');
+      el('edit-source').value = lead.lead_source || '';
+      el('edit-bill').value = formatBillClient(lead.monthly_electricity_bill || '');
+      el('edit-capacity').value = lead.system_capacity_kw || '';
+      el('edit-address').value = repairEncodingClient(lead.address || '');
+      el('edit-requirements').value = repairEncodingClient(lead.solar_requirements || '');
+      this.openModal('modal-edit-lead');
+    },
+    submitEditLead: function(e) {
+      e.preventDefault();
+      var btn = el('btn-submit-edit');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      var leadId = el('edit-lead-id').value;
+      var patch = {
+        customer_name: cleanNameClient(el('edit-customer-name').value),
+        mobile_number: el('edit-mobile').value.trim(),
+        location: repairEncodingClient(el('edit-location').value),
+        lead_source: repairEncodingClient(el('edit-source').value),
+        monthly_electricity_bill: formatBillClient(el('edit-bill').value),
+        system_capacity_kw: el('edit-capacity').value,
+        address: repairEncodingClient(el('edit-address').value),
+        solar_requirements: repairEncodingClient(el('edit-requirements').value)
+      };
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false;
+          btn.textContent = 'Save Changes';
+          if (!res || !res.success) {
+            if (handleAuthGuard(res)) return;
+            showToast((res && res.error) || 'Could not save changes.', true);
+            return;
+          }
+          TC.closeModal('modal-edit-lead');
+          applyDeltaMutation(res);
+          showToast('Lead updated.');
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.textContent = 'Save Changes';
+          if (handleAuthGuard(err)) return;
+          showToast(err && err.message ? err.message : 'Server error.', true);
+        })
+        .telecallerUpdateLead(leadId, patch, USER.id || '', getSessionToken());
+    },
+
+    /* MODAL 4: Archive / Delete Lead */
+    openArchiveModal: function(leadId) {
+      var lead = (STATE.leads || []).find(function(l) { return l.id === leadId; });
+      if (!lead) return;
+      el('archive-lead-id').value = lead.id;
+      el('archive-lead-summary').innerHTML = 'Move <strong>' + esc(lead.lead_code) + ' — ' + esc(cleanNameClient(lead.customer_name)) +
+        '</strong> (+91 ' + esc(lead.mobile_number) + ') out of active leads into the <strong>Archived_Leads</strong> tab?';
+      this.openModal('modal-archive-lead');
+    },
+    submitArchiveLead: function(e) {
+      e.preventDefault();
+      var btn = el('btn-submit-archive');
+      btn.disabled = true;
+      btn.textContent = 'Archiving...';
+
+      var leadId = el('archive-lead-id').value;
+      var reason = el('archive-reason').value;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false;
+          btn.textContent = 'Move to Archive';
+          if (!res || !res.success) {
+            if (handleAuthGuard(res)) return;
+            showToast((res && res.error) || 'Failed to archive lead.', true);
+            return;
+          }
+          delete UI.expandedIds[leadId];
+          TC.closeModal('modal-archive-lead');
+          applyDeltaMutation(res);
+          showToast('Lead moved to Archived_Leads.');
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.textContent = 'Move to Archive';
+          if (handleAuthGuard(err)) return;
+          showToast(err && err.message ? err.message : 'Server error.', true);
+        })
+        .telecallerArchiveLead(leadId, reason, USER.id || '', getSessionToken());
+    },
+
+    /* MODAL 5: Smart Bulk Import / Copy-Paste (< ₹500 Qualification, No Auto-kW) */
+    openImportModal: function() {
+      UI.rawSourceHeaders = [];
+      UI.rawSourceRows = [];
+      UI.columnMap = {};
+      UI.evaluatedRows = [];
+      el('import-file-input').value = '';
+      el('import-paste-area').value = '';
+      el('import-preview-box').style.display = 'none';
+      el('column-mapper-panel').style.display = 'none';
+      el('btn-toggle-mapper').style.display = 'none';
+      el('btn-run-import').disabled = true;
+      this.switchImportMode('file');
+      this.openModal('modal-bulk-import');
+    },
+    switchImportMode: function(mode) {
+      UI.importMode = mode;
+      el('tab-import-file').classList.toggle('active', mode === 'file');
+      el('tab-import-paste').classList.toggle('active', mode === 'paste');
+      el('import-box-file').style.display = mode === 'file' ? 'flex' : 'none';
+      el('import-box-paste').style.display = mode === 'paste' ? 'flex' : 'none';
+    },
+    downloadSampleCsv: function() {
+      var csv = '\uFEFFCustomer Name,Phone Number,Lead Location,Monthly Electricity Bill,PIN Code,Lead Source,Notes\n' +
+                'Anil Kumar,9849011223,Gachibowli,₹2,500 - ₹4,000,500032,Facebook,On-Grid RCC Roof\n';
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'kypas_leads_template.csv';
+      a.click();
+    },
+    handleFileSelect: function(e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file || typeof XLSX === 'undefined') return;
+      var isCsv = /\.csv$/i.test(file.name);
+      var reader = new FileReader();
+
+      reader.onload = function(evt) {
+        var wb = isCsv
+          ? XLSX.read(evt.target.result, { type: 'string' })
+          : XLSX.read(evt.target.result, { type: 'array', codepage: 65001 });
+        var sheet = wb.Sheets[wb.SheetNames[0]];
+        var rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+        TC.ingestRawTable(rows);
+      };
+
+      if (isCsv) {
+        reader.readAsText(file, 'UTF-8');
+      } else {
+        reader.readAsArrayBuffer(file);
+      }
+    },
+    parsePastedText: function() {
+      var raw = (el('import-paste-area').value || '').trim();
+      if (!raw || typeof XLSX === 'undefined') {
+        showToast('Paste copied spreadsheet rows first.', true);
+        return;
+      }
+      var wb = XLSX.read(raw, { type: 'string' });
+      var sheet = wb.Sheets[wb.SheetNames[0]];
+      var rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      this.ingestRawTable(rows);
+    },
+    ingestRawTable: function(rows) {
+      if (!rows || !rows.length) {
+        showToast('No data rows detected.', true);
+        return;
+      }
+      UI.rawSourceRows = rows;
+      UI.rawSourceHeaders = Object.keys(rows[0] || {});
+
+      UI.columnMap = {};
+      TARGET_FIELDS.forEach(function(tf) {
+        var matchedHeader = UI.rawSourceHeaders.find(function(h) {
+          var norm = String(h).trim().toLowerCase();
+          return norm === tf.key || tf.aliases.indexOf(norm) !== -1;
+        });
+        UI.columnMap[tf.key] = matchedHeader || '';
+      });
+
+      this.buildColumnMapperUI();
+      el('btn-toggle-mapper').style.display = 'inline-flex';
+      this.evaluateMappedRows();
+    },
+    toggleColumnMapper: function() {
+      var panel = el('column-mapper-panel');
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    },
+    buildColumnMapperUI: function() {
+      var grid = el('column-mapper-grid');
+      var optionsHtml = '<option value="">-- Ignore / Not Mapped --</option>' +
+        UI.rawSourceHeaders.map(function(h) {
+          return '<option value="' + esc(h) + '">' + esc(h) + '</option>';
+        }).join('');
+
+      grid.innerHTML = TARGET_FIELDS.map(function(tf) {
+        return '<div class="form-group">' +
+          '<label class="form-label">' + esc(tf.label) + '</label>' +
+          '<select class="form-select" data-target-field="' + esc(tf.key) + '" onchange="TC.onColumnMapChange(this)">' +
+            optionsHtml +
+          '</select>' +
+        '</div>';
+      }).join('');
+
+      grid.querySelectorAll('select').forEach(function(sel) {
+        var fieldKey = sel.getAttribute('data-target-field');
+        sel.value = UI.columnMap[fieldKey] || '';
+      });
+    },
+    onColumnMapChange: function(sel) {
+      var fieldKey = sel.getAttribute('data-target-field');
+      UI.columnMap[fieldKey] = sel.value;
+      this.evaluateMappedRows();
+    },
+    evaluateMappedRows: function() {
+      var existingMobiles = {};
+      (STATE.leads || []).forEach(function(l) {
+        var m = normalizeMobileClient(l.mobile_number);
+        if (m) existingMobiles[m] = true;
+      });
+      var batchSeen = {};
+
+      UI.evaluatedRows = UI.rawSourceRows.map(function(raw, idx) {
+        var mapped = {
+          customer_name: UI.columnMap.customer_name ? cleanNameClient(raw[UI.columnMap.customer_name]) : '',
+          mobile_number: UI.columnMap.mobile_number ? String(raw[UI.columnMap.mobile_number] || '').trim() : '',
+          location: UI.columnMap.location ? repairEncodingClient(raw[UI.columnMap.location]) : '',
+          monthly_electricity_bill: UI.columnMap.monthly_electricity_bill ? formatBillClient(raw[UI.columnMap.monthly_electricity_bill]) : '',
+          system_capacity_kw: UI.columnMap.system_capacity_kw ? String(raw[UI.columnMap.system_capacity_kw] || '').trim() : '',
+          address: UI.columnMap.address ? repairEncodingClient(raw[UI.columnMap.address]) : '',
+          lead_source: UI.columnMap.lead_source ? repairEncodingClient(raw[UI.columnMap.lead_source]) : 'Bulk Import',
+          solar_requirements: UI.columnMap.solar_requirements ? repairEncodingClient(raw[UI.columnMap.solar_requirements]) : ''
+        };
+
+        var cleanMob = normalizeMobileClient(mapped.mobile_number);
+        var billEval = evaluateBillClient(mapped.monthly_electricity_bill);
+        var status = 'READY';
+        var reason = 'Qualified';
+        var userSelectedImport = true;
+
+        if (cleanMob && (existingMobiles[cleanMob] || batchSeen[cleanMob])) {
+          status = 'DUPLICATE';
+          reason = 'Duplicate Mobile (Skipped)';
+          userSelectedImport = false;
+        } else if (!cleanMob || !mapped.customer_name) {
+          status = 'DISQUALIFIED';
+          reason = !cleanMob ? 'Invalid/Missing Mobile → Disqualified_Leads' : 'Missing Name → Disqualified_Leads';
+          userSelectedImport = false;
+        } else if (billEval.status === 'low_bill') {
+          status = 'DISQUALIFIED';
+          reason = 'Bill < ₹500 (' + mapped.monthly_electricity_bill + ') → Disqualified_Leads';
+          userSelectedImport = false;
+        } else if (billEval.status === 'text_numeric') {
+          status = 'NON_NUMERIC';
+          reason = billEval.numericValue >= 500
+            ? ('Text + Numeric (' + mapped.monthly_electricity_bill + ') — Confirm Import')
+            : ('Text + <₹500 (' + billEval.raw + ') — Choose below');
+          userSelectedImport = Boolean(billEval.numericValue !== null && billEval.numericValue >= 500);
+        } else if (billEval.status === 'non_numeric') {
+          status = 'NON_NUMERIC';
+          reason = 'Non-numeric bill (' + mapped.monthly_electricity_bill + ') — Choose below';
+          userSelectedImport = false;
+        }
+
+        if (cleanMob && status !== 'DUPLICATE') batchSeen[cleanMob] = true;
+
+        return {
+          index: idx,
+          mapped: mapped,
+          status: status,
+          reason: reason,
+          userSelectedImport: userSelectedImport
+        };
+      });
+
+      this.renderImportPreview();
+    },
+    toggleNonNumericDecision: function(rowIndex, checked) {
+      var item = UI.evaluatedRows[rowIndex];
+      if (!item) return;
+      item.userSelectedImport = Boolean(checked);
+      this.renderImportPreview();
+    },
+    renderImportPreview: function() {
+      var readyCount = 0;
+      var dupCount = 0;
+      var disqCount = 0;
+      var nonNumCount = 0;
+
+      UI.evaluatedRows.forEach(function(r) {
+        if (r.status === 'DUPLICATE') dupCount++;
+        else if (r.status === 'DISQUALIFIED') disqCount++;
+        else if (r.status === 'NON_NUMERIC') {
+          nonNumCount++;
+          if (r.userSelectedImport) readyCount++;
+          else disqCount++;
+        } else {
+          readyCount++;
+        }
+      });
+
+      el('import-preview-box').style.display = 'block';
+      el('import-non-numeric-alert').style.display = nonNumCount > 0 ? 'block' : 'none';
+      el('import-preview-summary').innerHTML =
+        'Total Rows: <strong>' + UI.evaluatedRows.length + '</strong> • ' +
+        '<span style="color:var(--success-fg);">Ready to Import: ' + readyCount + '</span> • ' +
+        '<span style="color:var(--danger-fg);">To Disqualified_Leads: ' + disqCount + '</span> • ' +
+        '<span style="color:var(--text-muted);">Duplicates Skipped: ' + dupCount + '</span>';
+
+      var head = '<thead><tr><th>Action</th><th>Customer</th><th>Mobile</th><th>Location</th><th>Bill</th><th>Capacity (kW)</th><th>Qualification Status</th></tr></thead>';
+      var body = '<tbody>' + UI.evaluatedRows.map(function(r) {
+        var rowCls = r.status === 'NON_NUMERIC' ? 'row-warn' : (r.status === 'DISQUALIFIED' ? 'row-disq' : '');
+        var actionCell = '';
+        if (r.status === 'NON_NUMERIC') {
+          actionCell = '<label style="display:inline-flex; align-items:center; gap:6px; font-weight:600; cursor:pointer;">' +
+            '<input type="checkbox" ' + (r.userSelectedImport ? 'checked' : '') + ' onchange="TC.toggleNonNumericDecision(' + r.index + ', this.checked)" /> Import' +
+          '</label>';
+        } else if (r.status === 'READY') {
+          actionCell = '<span class="pill pill-won">Import</span>';
+        } else if (r.status === 'DISQUALIFIED') {
+          actionCell = '<span class="pill pill-lost">Disqualify</span>';
+        } else {
+          actionCell = '<span class="pill pill-contacted">Duplicate</span>';
+        }
+
+        var kwDisplay = r.mapped.system_capacity_kw ? (esc(r.mapped.system_capacity_kw) + ' kW') : '—';
+
+        return '<tr class="' + rowCls + '">' +
+          '<td>' + actionCell + '</td>' +
+          '<td>' + esc(r.mapped.customer_name || '-') + '</td>' +
+          '<td>' + esc(r.mapped.mobile_number || '-') + '</td>' +
+          '<td>' + esc(r.mapped.location || '-') + '</td>' +
+          '<td>' + esc(r.mapped.monthly_electricity_bill || '-') + '</td>' +
+          '<td>' + kwDisplay + '</td>' +
+          '<td>' + esc(r.reason) + '</td>' +
+        '</tr>';
+      }).join('') + '</tbody>';
+
+      el('import-preview-table').innerHTML = head + body;
+      el('btn-run-import').disabled = (readyCount + disqCount) === 0;
+    },
+    submitBulkImport: function() {
+      var payloadRows = UI.evaluatedRows
+        .filter(function(r) { return r.status !== 'DUPLICATE'; })
+        .map(function(r) {
+          var copy = Object.assign({}, r.mapped);
+          if (r.status === 'NON_NUMERIC') {
+            if (r.userSelectedImport) {
+              copy.forceImport = true;
+            } else {
+              copy.disqualify = true;
+              copy.disqualification_reason = 'Non-numeric bill disqualified by telecaller (' + copy.monthly_electricity_bill + ')';
+            }
+          }
+          return copy;
+        });
+
+      if (!payloadRows.length) {
+        showToast('No new rows to process.', true);
+        return;
+      }
+
+      var btn = el('btn-run-import');
+      btn.disabled = true;
+      btn.textContent = 'Processing...';
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false;
+          btn.textContent = 'Process & Import Leads';
+          if (!res || !res.success) {
+            if (handleAuthGuard(res)) return;
+            showToast((res && res.error) || 'Bulk import failed.', true);
+            return;
+          }
+          TC.closeModal('modal-bulk-import');
+          applyState(res.state, false);
+          showToast('Imported ' + res.insertedCount + ' leads • ' + (res.disqualifiedCount || 0) + ' moved to Disqualified_Leads • ' + res.duplicateCount + ' duplicates skipped.');
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.textContent = 'Process & Import Leads';
+          if (handleAuthGuard(err)) return;
+          showToast(err && err.message ? err.message : 'Import error.', true);
+        })
+        .telecallerBulkImport(payloadRows, USER.id || '', getSessionToken());
+    },
+
+    /* MODAL 6: Call & Re-Qualify Assigned Disqualified Lead */
+    openRequalifyModal: function(disqId) {
+      var item = (STATE.assignedDisqualifiedLeads || []).find(function(d) { return String(d.id) === String(disqId); });
+      if (!item) return;
+
+      el('form-requalify-disq').reset();
+      el('req-disq-id').value = item.id;
+      el('modal-req-subtitle').textContent = 'Reason: ' + (item.disqualification_reason || 'Disqualified') +
+        (item.assigned_at ? ' • Assigned ' + item.assigned_at : '');
+      el('req-action-mode').value = 'PROMOTE';
+      el('req-customer-name').value = cleanNameClient(item.customer_name || '');
+      el('req-mobile').value = normalizeMobileClient(item.mobile_number) || item.mobile_number || '';
+      el('req-location').value = repairEncodingClient(item.location || '');
+      el('req-bill').value = formatBillClient(item.monthly_electricity_bill || '');
+      el('req-lead-status').value = 'Contacted';
+      el('req-capacity').value = '';
+      el('req-remarks').value = repairEncodingClient(item.notes || '');
+      this.toggleRequalifyFields();
+      this.openModal('modal-requalify-disq');
+    },
+    toggleRequalifyFields: function() {
+      var isPromote = el('req-action-mode').value === 'PROMOTE';
+      el('req-group-status').style.display = isPromote ? 'flex' : 'none';
+      el('req-group-kw').style.display = isPromote ? 'flex' : 'none';
+      if (el('req-bill')) el('req-bill').required = isPromote;
+      var btn = el('btn-submit-requalify');
+      btn.textContent = isPromote ? 'Promote to Active Pipeline' : 'Save Disqualified Note';
+      btn.className = isPromote ? 'btn btn-success' : 'btn btn-primary';
+    },
+    submitDisqDecision: function(e) {
+      e.preventDefault();
+      var disqId = el('req-disq-id').value;
+      var mode = el('req-action-mode').value;
+      var btn = el('btn-submit-requalify');
+      btn.disabled = true;
+      btn.textContent = mode === 'PROMOTE' ? 'Promoting...' : 'Saving...';
+
+      var commonPayload = {
+        customer_name: cleanNameClient(el('req-customer-name').value),
+        mobile_number: el('req-mobile').value.trim(),
+        location: repairEncodingClient(el('req-location').value),
+        monthly_electricity_bill: formatBillClient(el('req-bill').value),
+        lead_status: el('req-lead-status').value,
+        system_capacity_kw: el('req-capacity').value,
+        remarks: repairEncodingClient(el('req-remarks').value),
+        notes: repairEncodingClient(el('req-remarks').value)
+      };
+
+      if (mode === 'PROMOTE') {
+        google.script.run
+          .withSuccessHandler(function(res) {
+            btn.disabled = false;
+            btn.textContent = 'Promote to Active Pipeline';
+            if (!res || !res.success) {
+              if (handleAuthGuard(res)) return;
+              showToast((res && res.error) || 'Could not promote lead.', true);
+              return;
+            }
+            TC.closeModal('modal-requalify-disq');
+            UI.workspace = 'active';
+            UI.activeKpi = 'assigned';
+            if (res.lead && res.lead.id) UI.expandedIds[res.lead.id] = true;
+            applyDeltaMutation(res);
+            showToast('Promoted ' + (res.lead ? res.lead.lead_code : 'lead') + ' to Active Pipeline!');
+          })
+          .withFailureHandler(function(err) {
+            btn.disabled = false;
+            btn.textContent = 'Promote to Active Pipeline';
+            if (handleAuthGuard(err)) return;
+            showToast(err && err.message ? err.message : 'Server error.', true);
+          })
+          .telecallerRequalifyLead(disqId, commonPayload, USER.id || '', getSessionToken());
+      } else {
+        commonPayload.status = 'Called - Still Unqualified';
+        google.script.run
+          .withSuccessHandler(function(res) {
+            btn.disabled = false;
+            btn.textContent = 'Save Disqualified Note';
+            if (!res || !res.success) {
+              if (handleAuthGuard(res)) return;
+              showToast((res && res.error) || 'Could not update note.', true);
+              return;
+            }
+            TC.closeModal('modal-requalify-disq');
+            applyDeltaMutation(res);
+            showToast('Disqualified call note saved.');
+          })
+          .withFailureHandler(function(err) {
+            btn.disabled = false;
+            btn.textContent = 'Save Disqualified Note';
+            if (handleAuthGuard(err)) return;
+            showToast(err && err.message ? err.message : 'Server error.', true);
+          })
+          .telecallerUpdateDisqualifiedLead(disqId, commonPayload, USER.id || '', getSessionToken());
+      }
+    },
+
+    refreshData: function(silent) {
+      if (!silent) showToast('Syncing queue...');
+      google.script.run
+        .withSuccessHandler(function(fresh) {
+          if (!fresh || fresh.success === false) {
+            if (handleAuthGuard(fresh)) return;
+            if (!silent) showToast((fresh && fresh.error) || 'Sync failed.', true);
+            return;
+          }
+          applyState(fresh, Boolean(silent));
+          if (!silent) showToast('Queue synced.');
+        })
+        .withFailureHandler(function(err) {
+          if (handleAuthGuard(err)) return;
+          if (!silent) showToast(err && err.message ? err.message : 'Sync failed.', true);
+        })
+        .getTelecallerInitialPayload(USER.id || '', true, getSessionToken());
+    }
+  };
+
+  recomputeTelecallerKpis();
+  applyState(STATE, false);
+  applyTelecallerDeepLinkHydration();
+  startRealtimeSync();
+})();
+</script>

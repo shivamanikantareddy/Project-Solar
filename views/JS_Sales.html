@@ -1,0 +1,2500 @@
+<script>
+/**
+ * ============================================================================
+ * KYPAS SOLAR v2.2 — SALES EXECUTIVE PORTAL CLIENT LOGIC (JS_Sales.html)
+ * PART 1 OF 2: State, Notification Bell, Calm KPIs, Clean Short Deliverable Labels,
+ *              Direct Google Drive Video Link, Clean Approve & Reassign Trigger
+ * ============================================================================
+ */
+
+var salesState = {
+  init: window.__KYPAS_INIT__ || {},
+  currentUser: (window.__KYPAS_INIT__ && window.__KYPAS_INIT__.currentUser) || {},
+  deepLink: (window.__KYPAS_INIT__ && window.__KYPAS_INIT__.deepLink) || {},
+  mutationVersion: (window.__KYPAS_INIT__ && window.__KYPAS_INIT__.mutationVersion) ||
+    ((window.__KYPAS_INIT__ && window.__KYPAS_INIT__.data && window.__KYPAS_INIT__.data.mutationVersion) || ''),
+  data: (window.__KYPAS_INIT__ && window.__KYPAS_INIT__.data) || {
+    leads: [],
+    logsByLead: {},
+    surveysByLead: {},
+    tasksByLead: {},
+    assignedTasks: [],
+    notifications: [],
+    metrics: {}
+  },
+  activeTab: 'owned',         // 'owned' | 'visits' | 'engineering' | 'won_loan'
+  ownedCategory: 'all',       // 'all' | 'followup_today' | 'overdue_calls'
+  visitsCategory: 'today',    // 'today' | 'overdue' | 'upcoming' | 'completed'
+  engCategory: 'all',         // 'all' | 'quote_pending' | 'design_pending' | 'ready'
+  expandedLeadIds: {},
+  highlightedLeadId: '',
+  seenNotificationIds: {},
+  isUploadingSurvey: false,
+  queuedSyncData: null,
+ isHydratingFastShell: Boolean(window.__KYPAS_INIT__ && window.__KYPAS_INIT__.data && window.__KYPAS_INIT__.data.fastShell),
+  loadedLogLeadIds: {},
+  loadingLogLeadIds: {},
+  isSyncing: false,
+  syncTimerId: null
+};
+
+function getSalesSessionToken() {
+  if (typeof window.kypasGetSessionToken === 'function') {
+    return String(window.kypasGetSessionToken() || '');
+  }
+  return (salesState.init && salesState.init.sessionToken)
+    ? String(salesState.init.sessionToken)
+    : '';
+}
+
+function handleSalesAuthGuard(errOrRes) {
+  var msg = typeof errOrRes === 'string'
+    ? errOrRes
+    : ((errOrRes && (errOrRes.error || errOrRes.message)) || '');
+  if (msg && typeof window.kypasHandleAuthError === 'function') {
+    return window.kypasHandleAuthError(msg);
+  }
+  return false;
+}
+
+function getSalesBootCacheKey() {
+  var code = String((salesState.currentUser && (salesState.currentUser.employee_code || salesState.currentUser.id)) || 'SALES')
+    .trim()
+    .toUpperCase();
+  return 'kypas_sales_boot_' + code;
+}
+
+function readSalesBootCache() {
+  try {
+    if (typeof window.localStorage === 'undefined') return null;
+    var raw = window.localStorage.getItem(getSalesBootCacheKey());
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    return (parsed && Array.isArray(parsed.leads)) ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeSalesBootCache(payload) {
+  try {
+    if (typeof window.localStorage === 'undefined' || !payload || !Array.isArray(payload.leads)) return;
+    var slim = {
+      cachedAtMs: Date.now(),
+      serverTimeIST: payload.serverTimeIST || '',
+      todayIST: payload.todayIST || '',
+      mutationVersion: payload.mutationVersion || salesState.mutationVersion || '',
+      leads: payload.leads,
+      logsByLead: {},
+      surveysByLead: payload.surveysByLead || {},
+      tasksByLead: payload.tasksByLead || {},
+      assignedTasks: Array.isArray(payload.assignedTasks) ? payload.assignedTasks : [],
+      notifications: payload.notifications || [],
+      metrics: payload.metrics || {}
+    };
+    window.localStorage.setItem(getSalesBootCacheKey(), JSON.stringify(slim));
+  } catch (e) {}
+}
+
+function fetchSalesLeadLogs(leadId) {
+  if (!leadId || salesState.loadedLogLeadIds[leadId] || salesState.loadingLogLeadIds[leadId]) return;
+  salesState.loadingLogLeadIds[leadId] = true;
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      delete salesState.loadingLogLeadIds[leadId];
+      if (!res || !res.success) {
+        handleSalesAuthGuard(res);
+        return;
+      }
+      if (!salesState.data.logsByLead) salesState.data.logsByLead = {};
+      salesState.data.logsByLead[leadId] = Array.isArray(res.logs) ? res.logs : [];
+      salesState.loadedLogLeadIds[leadId] = true;
+      if (salesState.expandedLeadIds[leadId]) {
+        renderSalesLeads();
+      }
+    })
+    .withFailureHandler(function(err) {
+      delete salesState.loadingLogLeadIds[leadId];
+      handleSalesAuthGuard(err);
+    })
+    .getSalesLeadLogs(leadId, false, getSalesSessionToken());
+}
+
+function hydrateSalesPortalAsync() {
+  var empId = salesState.currentUser && salesState.currentUser.id;
+  if (!empId) return;
+  var syncPill = document.getElementById('salesSyncStatus');
+  if (syncPill) syncPill.textContent = 'Syncing';
+
+  google.script.run
+    .withSuccessHandler(function(freshPayload) {
+      salesState.isHydratingFastShell = false;
+      if (!freshPayload || !Array.isArray(freshPayload.leads)) {
+        if (handleSalesAuthGuard(freshPayload)) return;
+        if (syncPill) syncPill.textContent = 'Live';
+        renderSalesLeads();
+        if (freshPayload && freshPayload.error) {
+          showSalesToast(freshPayload.error, true);
+        }
+        return;
+      }
+
+      var prevLogs = (salesState.data && salesState.data.logsByLead) || {};
+      var sameVer = Boolean(freshPayload.mutationVersion && salesState.mutationVersion &&
+        String(freshPayload.mutationVersion) === String(salesState.mutationVersion));
+
+      freshPayload.logsByLead = sameVer ? prevLogs : {};
+      if (!sameVer) salesState.loadedLogLeadIds = {};
+
+      salesState.data = freshPayload;
+      if (freshPayload.mutationVersion) salesState.mutationVersion = freshPayload.mutationVersion;
+      writeSalesBootCache(freshPayload);
+
+      applySalesDeepLinkHydration();
+      refreshSalesUI();
+      Object.keys(salesState.expandedLeadIds).forEach(function(eid) {
+        if (salesState.expandedLeadIds[eid] && !salesState.loadedLogLeadIds[eid]) {
+          fetchSalesLeadLogs(eid);
+        }
+      });
+      if (syncPill) syncPill.textContent = 'Live';
+    })
+    .withFailureHandler(function(err) {
+      salesState.isHydratingFastShell = false;
+      if (handleSalesAuthGuard(err)) return;
+      if (syncPill) syncPill.textContent = 'Retry';
+      renderSalesLeads();
+      showSalesToast('Load failed: ' + (err && err.message ? err.message : String(err)), true);
+    })
+    .getSalesFastPayload(empId, false, getSalesSessionToken());
+}
+
+var SVG_ICONS = {
+  edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+  chevDown: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+  chevUp: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>'
+};
+
+var INLINE_LOAN_OPTIONS = [
+  'Not Applicable (Self-Funded)',
+  'KYC & Electricity Bill Collected',
+  'Jansamarth / Bank Login Done',
+  'Loan Sanctioned',
+  'First Tranche Disbursed'
+];
+
+function escHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function extractDriveFileIdSales(urlStr) {
+  var u = String(urlStr || '').trim();
+  if (!u) return '';
+  var m1 = u.match(/\/d\/([a-zA-Z0-9_-]{15,})/);
+  if (m1 && m1[1]) return m1[1];
+  var m2 = u.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+  if (m2 && m2[1]) return m2[1];
+  return '';
+}
+
+function toDirectDriveViewUrlSales(urlStr, explicitFileId) {
+  var fid = String(explicitFileId || extractDriveFileIdSales(urlStr) || '').trim();
+  if (fid) {
+    return 'https://drive.google.com/file/d/' + encodeURIComponent(fid) + '/view?usp=drivesdk';
+  }
+  return String(urlStr || '').trim();
+}
+
+function formatInrCurrency(val) {
+  if (val === null || val === undefined || val === '') return '';
+  var num = Number(String(val).replace(/[^0-9.]/g, ''));
+  if (isNaN(num) || num <= 0) return '';
+  return '₹' + Math.round(num).toLocaleString('en-IN');
+}
+
+function formatDialHref(rawMobile) {
+  var digits = String(rawMobile || '').replace(/\D/g, '');
+  if (digits.length === 10) return 'tel:+91' + digits;
+  if (digits.length === 12 && digits.indexOf('91') === 0) return 'tel:+' + digits;
+  return 'tel:' + digits;
+}
+
+function isSalesUserBusy() {
+  if (salesState.isUploadingSurvey) return true;
+  if (typeof window.kypasIsUserBusy === 'function') {
+    return window.kypasIsUserBusy();
+  }
+  return Boolean(document.querySelector('.s-modal-backdrop.open'));
+}
+
+function showSalesToast(message, isError) {
+  var existing = document.getElementById('kypasSalesToast');
+  if (existing) existing.remove();
+  var toast = document.createElement('div');
+  toast.id = 'kypasSalesToast';
+  toast.className = 's-toast' + (isError ? ' error' : '');
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(function() {
+    if (toast && toast.parentNode) toast.parentNode.removeChild(toast);
+  }, 4200);
+}
+
+function getStatusBadgeClass(status) {
+  var s = String(status || '').toLowerCase();
+  if (s === 'won') return 'badge-emerald';
+  if (s === 'lost') return 'badge-red';
+  if (s === 'negotiation') return 'badge-purple';
+  if (s === 'site visit scheduled' || s === 'interested') return 'badge-amber';
+  if (s === 'quotation required' || s === 'design required' || s === 'quote / design required') return 'badge-purple';
+  return 'badge-blue';
+}
+
+function getTaskBadgeClass(status) {
+  var s = String(status || '').toLowerCase();
+  if (s === 'approved' || s === 'ready for review') return 'badge-emerald';
+  if (s === 'revision requested') return 'badge-red';
+  if (s === 'in progress') return 'badge-amber';
+  return 'badge-blue';
+}
+
+function recomputeSalesMetricsLocal() {
+  var leads = (salesState.data && salesState.data.leads) || [];
+  var surveysByLead = (salesState.data && salesState.data.surveysByLead) || {};
+  var tasksByLead = (salesState.data && salesState.data.tasksByLead) || {};
+  var todayIST = (salesState.data && salesState.data.todayIST) || (salesState.init && salesState.init.todayIST) || '';
+
+  var todayVisitsCount = 0;
+  var overdueVisitsCount = 0;
+  var upcomingVisitsCount = 0;
+  var completedSurveysCount = 0;
+  var followupsTodayCount = 0;
+  var overdueCallsCount = 0;
+  var quoteDesignTotalLeads = 0;
+  var quotePendingCount = 0;
+  var designPendingCount = 0;
+  var readyForReviewCount = 0;
+  var approvedDeliverablesCount = 0;
+  var wonCount = 0;
+  var wonDealValueInr = 0;
+  var loanActiveCount = 0;
+  var rebuiltNotifications = [];
+
+  for (var i = 0; i < leads.length; i++) {
+    var ld = leads[i];
+    var statusStr = String(ld.lead_status || '');
+    var isClosed = (statusStr === 'Won' || statusStr === 'Lost');
+    var hasSurvey = Boolean(surveysByLead[ld.id] || ld.is_survey_completed);
+    ld.is_survey_completed = hasSurvey;
+
+    var vDate = String(ld.site_visit_at || '').trim().slice(0, 10);
+    var fDate = String(ld.next_followup_at || '').trim().slice(0, 10);
+
+    ld.is_visit_today = Boolean(!isClosed && !hasSurvey && vDate && vDate === todayIST);
+    ld.is_visit_overdue = Boolean(!isClosed && !hasSurvey && ((vDate && vDate < todayIST) || (!vDate && statusStr === 'Site Visit Scheduled')));
+    ld.is_visit_upcoming = Boolean(!isClosed && !hasSurvey && vDate && vDate > todayIST);
+
+    ld.is_followup_today = Boolean(!isClosed && fDate && fDate === todayIST);
+    ld.is_overdue_call = Boolean(!isClosed && fDate && fDate < todayIST);
+
+    var lTasks = tasksByLead[ld.id] || [];
+    var hasQ = (statusStr === 'Quotation Required' || statusStr === 'Quote / Design Required');
+    var hasD = (statusStr === 'Design Required' || statusStr === 'Quote / Design Required');
+    var hasR = false;
+    var hasA = false;
+
+    for (var t = 0; t < lTasks.length; t++) {
+      var tk = lTasks[t];
+      var tType = String(tk.task_type || '');
+      var tSt = String(tk.status || '');
+      if (tSt === 'Pending' || tSt === 'In Progress' || tSt === 'Revision Requested') {
+        if (tType === 'Quotation') hasQ = true;
+        if (tType === 'Design') hasD = true;
+      } else if (tSt === 'Ready for Review') {
+        hasR = true;
+        if (tType === 'Quotation' && statusStr !== 'Quote / Design Required') hasQ = false;
+        if (tType === 'Design' && statusStr !== 'Quote / Design Required') hasD = false;
+        var isDes = tType.toLowerCase() === 'design';
+        rebuiltNotifications.push({
+          id: 'notif-task-' + tk.id,
+          type: 'deliverable',
+          leadId: ld.id,
+          leadCode: ld.lead_code,
+          customerName: ld.customer_name,
+          title: isDes ? '3D Design Ready for Review' : 'Quotation Ready for Review',
+          subtitle: ld.lead_code + ' • ' + ld.customer_name + ' (' + (ld.location || 'Site') + ')'
+        });
+      } else if (tSt === 'Approved') {
+        hasA = true;
+        if (tType === 'Quotation' && statusStr !== 'Quote / Design Required') hasQ = false;
+        if (tType === 'Design' && statusStr !== 'Quote / Design Required') hasD = false;
+      }
+    }
+
+    if (!hasSurvey && (ld.is_visit_today || ld.is_visit_overdue || ld.is_visit_upcoming)) {
+      var vTitle = ld.is_visit_overdue
+        ? 'Overdue Site Visit'
+        : (ld.is_visit_today ? 'Site Visit Scheduled Today' : 'New Site Visit Assigned');
+      rebuiltNotifications.push({
+        id: 'notif-visit-' + ld.id,
+        type: 'visit',
+        leadId: ld.id,
+        leadCode: ld.lead_code,
+        customerName: ld.customer_name,
+        title: vTitle,
+        subtitle: ld.lead_code + ' • ' + ld.customer_name + (ld.site_visit_at ? ' (' + ld.site_visit_at + ')' : '')
+      });
+    }
+
+    ld.has_quote_pending = hasQ;
+    ld.has_design_pending = hasD;
+    ld.has_ready_for_review = hasR;
+    ld.has_approved_deliverable = hasA;
+    ld.has_ready_deliverable = Boolean(hasR || hasA);
+    ld.is_quote_design_lead = Boolean(hasQ || hasD || hasR || hasA || lTasks.length > 0);
+
+    if (ld.is_visit_today) todayVisitsCount++;
+    if (ld.is_visit_overdue) overdueVisitsCount++;
+    if (ld.is_visit_upcoming) upcomingVisitsCount++;
+    if (hasSurvey) completedSurveysCount++;
+    if (ld.is_followup_today) followupsTodayCount++;
+    if (ld.is_overdue_call) overdueCallsCount++;
+    if (ld.is_quote_design_lead) quoteDesignTotalLeads++;
+    if (hasQ) quotePendingCount++;
+    if (hasD) designPendingCount++;
+    if (hasR) readyForReviewCount++;
+    if (hasA) approvedDeliverablesCount++;
+    if (statusStr === 'Won') {
+      wonCount++;
+      var dv = Number(ld.deal_value_inr || 0);
+      if (!isNaN(dv) && dv > 0) wonDealValueInr += dv;
+    }
+    if (String(ld.payment_method || '').toLowerCase() === 'loan' && statusStr !== 'Lost') loanActiveCount++;
+  }
+
+  var assignedTasksList = Array.isArray(salesState.data && salesState.data.assignedTasks)
+    ? salesState.data.assignedTasks
+    : [];
+  var assignedTasksOpenCount = assignedTasksList.filter(function(at) {
+    return !at.is_completed && String(at.status || '').toLowerCase() !== 'completed';
+  }).length;
+
+  salesState.data.notifications = rebuiltNotifications;
+  salesState.data.metrics = {
+    myOwnedCount: leads.length,
+    followupsTodayCount: followupsTodayCount,
+    overdueCallsCount: overdueCallsCount,
+    activeVisitsCount: todayVisitsCount + overdueVisitsCount + upcomingVisitsCount,
+    todayVisitsCount: todayVisitsCount,
+    overdueVisitsCount: overdueVisitsCount,
+    upcomingVisitsCount: upcomingVisitsCount,
+    completedSurveysCount: completedSurveysCount,
+    quoteDesignTotalLeads: quoteDesignTotalLeads,
+    quotePendingCount: quotePendingCount,
+    designPendingCount: designPendingCount,
+    readyForReviewCount: readyForReviewCount,
+    approvedDeliverablesCount: approvedDeliverablesCount,
+    readyDeliverablesCount: readyForReviewCount + approvedDeliverablesCount,
+    wonCount: wonCount,
+    wonDealValueInr: wonDealValueInr,
+    loanActiveCount: loanActiveCount,
+    assignedTasksOpenCount: assignedTasksOpenCount
+  };
+}
+
+function applySalesDeltaMutation(res) {
+  if (!res) return;
+  if (res.mutationVersion) salesState.mutationVersion = res.mutationVersion;
+
+  if (res.lead && res.lead.id) {
+    var list = salesState.data.leads || [];
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].id) === String(res.lead.id)) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx !== -1) list[idx] = res.lead;
+    else list.unshift(res.lead);
+    salesState.data.leads = list;
+  }
+
+  if (res.archivedLeadId) {
+    salesState.data.leads = (salesState.data.leads || []).filter(function(l) {
+      return String(l.id) !== String(res.archivedLeadId);
+    });
+  }
+
+  if (res.log && res.log.lead_id) {
+    if (!salesState.data.logsByLead) salesState.data.logsByLead = {};
+    var logs = salesState.data.logsByLead[res.log.lead_id] || [];
+    logs.unshift(res.log);
+    salesState.data.logsByLead[res.log.lead_id] = logs;
+  }
+
+  if (res.survey && res.survey.lead_id) {
+    if (!salesState.data.surveysByLead) salesState.data.surveysByLead = {};
+    salesState.data.surveysByLead[res.survey.lead_id] = res.survey;
+  }
+
+  if (res.task && res.task.lead_id) {
+    if (!salesState.data.tasksByLead) salesState.data.tasksByLead = {};
+    var tList = salesState.data.tasksByLead[res.task.lead_id] || [];
+    var tIdx = -1;
+    for (var j = 0; j < tList.length; j++) {
+      if (String(tList[j].id) === String(res.task.id)) {
+        tIdx = j;
+        break;
+      }
+    }
+    if (tIdx !== -1) tList[tIdx] = res.task;
+    else tList.push(res.task);
+    salesState.data.tasksByLead[res.task.lead_id] = tList;
+  }
+
+  if (Array.isArray(res.dispatchedTasks) && res.dispatchedTasks.length > 0) {
+    if (!salesState.data.tasksByLead) salesState.data.tasksByLead = {};
+    res.dispatchedTasks.forEach(function(dt) {
+      var arr = salesState.data.tasksByLead[dt.lead_id] || [];
+      var existingIdx = arr.findIndex(function(x) { return String(x.id) === String(dt.id); });
+      if (existingIdx !== -1) arr[existingIdx] = dt;
+      else arr.push(dt);
+      salesState.data.tasksByLead[dt.lead_id] = arr;
+    });
+  }
+
+  if (Array.isArray(res.assignedTasks)) {
+    salesState.data.assignedTasks = res.assignedTasks;
+  }
+
+  recomputeSalesMetricsLocal();
+  writeSalesBootCache(salesState.data);
+  refreshSalesUI();
+}
+
+function initSalesPortal() {
+  var user = salesState.currentUser;
+  var firstName = String(user.full_name || 'Sales Executive').split(' ')[0];
+  var greetEl = document.getElementById('salesHeroGreeting');
+  if (greetEl) {
+    greetEl.textContent = 'Good Day, ' + firstName;
+  }
+  var metaEl = document.getElementById('salesRepHeaderMeta');
+  if (metaEl) {
+    metaEl.textContent = (user.full_name || 'Sales Executive') +
+      (user.employee_code ? ' (' + user.employee_code + ')' : '') +
+      (user.assigned_territories ? ' • Territory: ' + user.assigned_territories : '');
+  }
+
+  document.addEventListener('click', function() {
+    var pop = document.getElementById('salesNotifPopover');
+    if (pop) pop.classList.remove('open');
+  });
+
+  var cachedBoot = readSalesBootCache();
+  if (cachedBoot) {
+    salesState.data = cachedBoot;
+    if (cachedBoot.mutationVersion && !salesState.mutationVersion) {
+      salesState.mutationVersion = cachedBoot.mutationVersion;
+    }
+    applySalesDeepLinkHydration();
+    refreshSalesUI();
+  }
+
+  if (salesState.isHydratingFastShell) {
+    if (!cachedBoot) refreshSalesUI();
+    hydrateSalesPortalAsync();
+  } else {
+    if (!cachedBoot) {
+      applySalesDeepLinkHydration();
+      refreshSalesUI();
+    }
+    writeSalesBootCache(salesState.data);
+  }
+
+  startSalesBackgroundSync();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSalesPortal);
+} else {
+  initSalesPortal();
+}
+
+function renderSalesNotifications() {
+  var items = (salesState.data && salesState.data.notifications) || [];
+  var badgeEl = document.getElementById('salesNotifBadge');
+  var countLbl = document.getElementById('salesNotifCountLabel');
+  var listEl = document.getElementById('salesNotifList');
+  if (!badgeEl || !listEl) return;
+
+  var unreadCount = 0;
+  for (var i = 0; i < items.length; i++) {
+    if (!salesState.seenNotificationIds[items[i].id]) {
+      unreadCount++;
+    }
+  }
+
+  badgeEl.textContent = unreadCount;
+  badgeEl.classList.toggle('has-unread', unreadCount > 0);
+  if (countLbl) {
+    countLbl.textContent = items.length + (items.length === 1 ? ' alert' : ' alerts');
+  }
+
+  if (items.length === 0) {
+    listEl.innerHTML = '<div style="padding:14px;font-size:12.5px;color:#64748B;text-align:center;">No pending site visits or deliverables.</div>';
+    return;
+  }
+
+  listEl.innerHTML = items.map(function(n) {
+    var pillCls = n.type === 'deliverable' ? 'badge-purple' : 'badge-amber';
+    var pillTxt = n.type === 'deliverable' ? 'Deliverable' : 'Site Visit';
+    return '<div class="notif-item" onclick="openLeadFromNotification(\'' + escHtml(n.leadId) + '\', \'' + escHtml(n.type) + '\')">' +
+      '<div class="notif-item-top">' +
+        '<span class="notif-item-title">' + escHtml(n.title) + '</span>' +
+        '<span class="s-badge ' + pillCls + '">' + pillTxt + '</span>' +
+      '</div>' +
+      '<div class="notif-item-sub">' + escHtml(n.subtitle) + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function toggleSalesNotifPopover(evt) {
+  if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+  var pop = document.getElementById('salesNotifPopover');
+  if (!pop) return;
+  var willOpen = !pop.classList.contains('open');
+  pop.classList.toggle('open', willOpen);
+
+  if (willOpen) {
+    var items = (salesState.data && salesState.data.notifications) || [];
+    for (var i = 0; i < items.length; i++) {
+      salesState.seenNotificationIds[items[i].id] = true;
+    }
+    renderSalesNotifications();
+  }
+}
+
+function openLeadFromNotification(leadId, notifType) {
+  var pop = document.getElementById('salesNotifPopover');
+  if (pop) pop.classList.remove('open');
+  if (!leadId) return;
+
+  switchSalesTab('owned');
+  switchOwnedCategory('all');
+  var statusSel = document.getElementById('salesStatusFilter');
+  if (statusSel) statusSel.value = 'ALL';
+
+  salesState.expandedLeadIds[leadId] = true;
+  salesState.highlightedLeadId = String(leadId);
+  if (!salesState.loadedLogLeadIds[leadId]) {
+    fetchSalesLeadLogs(leadId);
+  }
+  renderSalesLeads();
+
+  setTimeout(function() {
+    var cardEl = document.getElementById('sales-lead-card-' + leadId);
+    if (cardEl && typeof cardEl.scrollIntoView === 'function') {
+      cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, 120);
+}
+
+function applySalesDeepLinkHydration() {
+  var targetLeadId = String((salesState.deepLink && salesState.deepLink.leadId) || '').trim();
+  if (!targetLeadId) return;
+
+  var leads = (salesState.data && salesState.data.leads) || [];
+  var found = leads.find(function(l) { return String(l.id) === targetLeadId; });
+  if (!found) return;
+
+  salesState.activeTab = 'owned';
+  salesState.ownedCategory = 'all';
+  salesState.expandedLeadIds[found.id] = true;
+  salesState.highlightedLeadId = String(found.id);
+  if (!salesState.loadedLogLeadIds[found.id]) {
+    fetchSalesLeadLogs(found.id);
+  }
+
+  setTimeout(function() {
+    var cardEl = document.getElementById('sales-lead-card-' + found.id);
+    if (cardEl && typeof cardEl.scrollIntoView === 'function') {
+      cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, 150);
+}
+
+function manualSalesRefresh() {
+  var empId = salesState.currentUser && salesState.currentUser.id;
+  if (!empId) return;
+  var syncPill = document.getElementById('salesSyncStatus');
+  if (syncPill) syncPill.textContent = 'Syncing';
+
+  google.script.run
+    .withSuccessHandler(function(freshPayload) {
+      if (!freshPayload || !Array.isArray(freshPayload.leads)) {
+        if (handleSalesAuthGuard(freshPayload)) return;
+        if (syncPill) syncPill.textContent = 'Live';
+        if (freshPayload && freshPayload.error) {
+          showSalesToast(freshPayload.error, true);
+        }
+        return;
+      }
+      salesState.loadedLogLeadIds = {};
+      salesState.data = freshPayload;
+      if (freshPayload.mutationVersion) salesState.mutationVersion = freshPayload.mutationVersion;
+      salesState.queuedSyncData = null;
+      writeSalesBootCache(freshPayload);
+      refreshSalesUI();
+      Object.keys(salesState.expandedLeadIds).forEach(function(eid) {
+        if (salesState.expandedLeadIds[eid]) fetchSalesLeadLogs(eid);
+      });
+      showSalesToast('Sales pipeline refreshed.');
+      if (syncPill) syncPill.textContent = 'Live';
+    })
+    .withFailureHandler(function(err) {
+      if (handleSalesAuthGuard(err)) return;
+      if (syncPill) syncPill.textContent = 'Retry';
+      showSalesToast('Refresh failed: ' + (err && err.message ? err.message : String(err)), true);
+    })
+    .getSalesFastPayload(empId, true, getSalesSessionToken());
+}
+
+window.kypasTeardownPortal = function() {
+  if (salesState.syncTimerId) {
+    clearInterval(salesState.syncTimerId);
+    salesState.syncTimerId = null;
+  }
+};
+
+function startSalesBackgroundSync() {
+  if (salesState.syncTimerId) clearInterval(salesState.syncTimerId);
+  salesState.syncTimerId = setInterval(function() {
+    if (document.hidden || salesState.isSyncing) return;
+    var empId = salesState.currentUser && salesState.currentUser.id;
+    if (!empId) return;
+
+    salesState.isSyncing = true;
+    var syncPill = document.getElementById('salesSyncStatus');
+    if (syncPill) syncPill.textContent = 'Syncing';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        salesState.isSyncing = false;
+        if (!res || !res.success) {
+          if (handleSalesAuthGuard(res)) return;
+          if (syncPill) syncPill.textContent = 'Live';
+          return;
+        }
+        if (res.unchanged) {
+          if (res.mutationVersion) salesState.mutationVersion = res.mutationVersion;
+          if (syncPill) syncPill.textContent = isSalesUserBusy() ? 'Queued' : 'Live';
+          return;
+        }
+        var freshPayload = res.data;
+        if (!freshPayload || !freshPayload.leads) return;
+        if (res.mutationVersion) salesState.mutationVersion = res.mutationVersion;
+
+        salesState.loadedLogLeadIds = {};
+        writeSalesBootCache(freshPayload);
+        if (isSalesUserBusy()) {
+          salesState.queuedSyncData = freshPayload;
+          if (syncPill) syncPill.textContent = 'Queued';
+        } else {
+          salesState.data = freshPayload;
+          refreshSalesUI();
+          Object.keys(salesState.expandedLeadIds).forEach(function(eid) {
+            if (salesState.expandedLeadIds[eid]) fetchSalesLeadLogs(eid);
+          });
+          if (syncPill) syncPill.textContent = 'Live';
+        }
+      })
+      .withFailureHandler(function(err) {
+        salesState.isSyncing = false;
+        if (handleSalesAuthGuard(err)) return;
+        if (syncPill) syncPill.textContent = 'Retry';
+      })
+      .syncSalesPortalData(empId, salesState.mutationVersion || '', getSalesSessionToken());
+  }, 25000);
+}
+
+function flushQueuedSalesSync() {
+  if (salesState.queuedSyncData && !isSalesUserBusy()) {
+    salesState.data = salesState.queuedSyncData;
+    salesState.queuedSyncData = null;
+    refreshSalesUI();
+    var syncPill = document.getElementById('salesSyncStatus');
+    if (syncPill) syncPill.textContent = 'Live';
+  }
+}
+
+function refreshSalesUI() {
+  var m = (salesState.data && salesState.data.metrics) || {};
+  var readyReviewVal = (m.readyForReviewCount !== undefined) ? m.readyForReviewCount : (m.readyDeliverablesCount || 0);
+  var pendingEngVal = (m.quotePendingCount || 0) + (m.designPendingCount || 0);
+
+  var allLeads = (salesState.data && salesState.data.leads) || [];
+  var uniqueWonOrLoanCount = 0;
+  for (var u = 0; u < allLeads.length; u++) {
+    var uLead = allLeads[u];
+    if (String(uLead.lead_status || '') === 'Won' || String(uLead.payment_method || '').toLowerCase() === 'loan') {
+      uniqueWonOrLoanCount++;
+    }
+  }
+
+  var wonValueFmt = formatInrCurrency(m.wonDealValueInr);
+
+  document.getElementById('kpiOwnedCount').textContent = m.myOwnedCount || 0;
+  document.getElementById('kpiOwnedSub').innerHTML =
+    '<span class="kpi-urg-badge kpi-urg-amber">' + (m.followupsTodayCount || 0) + ' Due Today</span>' +
+    '<span class="kpi-urg-badge kpi-urg-red">' + (m.overdueCallsCount || 0) + ' Overdue</span>';
+
+  document.getElementById('kpiVisitsCount').textContent = m.activeVisitsCount || 0;
+  document.getElementById('kpiVisitsSub').innerHTML =
+    '<span class="kpi-urg-badge kpi-urg-amber">' + (m.todayVisitsCount || 0) + ' Due Today</span>' +
+    '<span class="kpi-urg-badge kpi-urg-red">' + (m.overdueVisitsCount || 0) + ' Overdue</span>' +
+    '<span class="kpi-neutral-sub">• ' + (m.completedSurveysCount || 0) + ' Done</span>';
+
+  document.getElementById('kpiEngineeringCount').textContent = m.quoteDesignTotalLeads || 0;
+  document.getElementById('kpiEngineeringSub').innerHTML =
+    '<span class="kpi-neutral-sub">' + pendingEngVal + ' Pending</span>' +
+    '<span class="kpi-urg-badge kpi-urg-purple">' + readyReviewVal + ' Ready for Review</span>';
+
+  document.getElementById('kpiWonLoanCount').textContent = uniqueWonOrLoanCount;
+  document.getElementById('kpiWonLoanSub').innerHTML =
+    '<span class="kpi-neutral-sub">' + (m.wonCount || 0) + ' Won' + (wonValueFmt ? ' (' + wonValueFmt + ')' : '') + ' • ' + (m.loanActiveCount || 0) + ' Active Loans</span>';
+
+  document.getElementById('cntOwnedAll').textContent = m.myOwnedCount || 0;
+  document.getElementById('cntOwnedToday').textContent = m.followupsTodayCount || 0;
+  document.getElementById('cntOwnedOverdue').textContent = m.overdueCallsCount || 0;
+
+  document.getElementById('cntVisitToday').textContent = m.todayVisitsCount || 0;
+  document.getElementById('cntVisitOverdue').textContent = m.overdueVisitsCount || 0;
+  document.getElementById('cntVisitUpcoming').textContent = m.upcomingVisitsCount || 0;
+  document.getElementById('cntVisitCompleted').textContent = m.completedSurveysCount || 0;
+
+  document.getElementById('cntEngAll').textContent = m.quoteDesignTotalLeads || 0;
+  document.getElementById('cntEngQuote').textContent = m.quotePendingCount || 0;
+  document.getElementById('cntEngDesign').textContent = m.designPendingCount || 0;
+  document.getElementById('cntEngReady').textContent = readyReviewVal;
+
+  renderSalesTasksBadge();
+  renderSalesNotifications();
+  renderSalesLeads();
+  var tasksModal = document.getElementById('salesAssignedTasksModal');
+  if (tasksModal && tasksModal.classList.contains('open')) {
+    renderSalesAssignedTasksModal();
+  }
+}
+
+function renderSalesTasksBadge() {
+  var list = Array.isArray(salesState.data && salesState.data.assignedTasks)
+    ? salesState.data.assignedTasks
+    : [];
+  var openCnt = list.filter(function(t) {
+    return !t.is_completed && String(t.status || '').toLowerCase() !== 'completed';
+  }).length;
+  var cntEl = document.getElementById('salesTasksCount');
+  var pillEl = document.getElementById('salesTasksPill');
+  if (cntEl) cntEl.textContent = String(openCnt);
+  if (pillEl) pillEl.classList.toggle('has-open', openCnt > 0);
+}
+
+function openSalesTasksModal() {
+  renderSalesAssignedTasksModal();
+  openSalesModal('salesAssignedTasksModal');
+}
+
+function renderSalesAssignedTasksModal() {
+  var body = document.getElementById('salesAssignedTasksBody');
+  if (!body) return;
+  var list = Array.isArray(salesState.data && salesState.data.assignedTasks)
+    ? salesState.data.assignedTasks
+    : [];
+
+  if (!list.length) {
+    body.innerHTML = '<div style="padding:18px;text-align:center;color:#64748B;font-size:13px;">No tasks assigned to you right now.</div>';
+    return;
+  }
+
+  body.innerHTML = list.map(function(t) {
+    var st = String(t.status || 'Pending');
+    var isDone = Boolean(t.is_completed) || st.toLowerCase() === 'completed';
+    var prio = String(t.priority || 'Medium');
+    var prioLow = prio.toLowerCase();
+    var prioCls = (prioLow === 'urgent' || prioLow === 'high') ? 'badge-red' : (prioLow === 'low' ? 'badge-blue' : 'badge-amber');
+    var stCls = isDone ? 'badge-emerald' : (t.is_overdue ? 'badge-red' : 'badge-amber');
+    var nextStatus = isDone ? 'Pending' : 'Completed';
+    var btnLabel = isDone ? 'Reopen' : 'Mark Done';
+    var btnCls = isDone ? 's-btn s-btn-secondary s-btn-xs' : 's-btn s-btn-emerald s-btn-xs';
+
+    return '<div class="s-task-row' + (isDone ? ' done' : '') + '">' +
+      '<div style="flex:1;min-width:0;">' +
+        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">' +
+          '<strong style="font-size:13.5px;color:#0F172A;' + (isDone ? 'text-decoration:line-through;' : '') + '">' + escHtml(t.task_title || 'Assigned Task') + '</strong>' +
+          '<span class="s-badge ' + prioCls + '">' + escHtml(prio) + '</span>' +
+          '<span class="s-badge ' + stCls + '">' + escHtml(st) + (!isDone && t.is_overdue ? ' • Overdue' : '') + '</span>' +
+        '</div>' +
+        '<div style="font-size:12px;color:#475569;">' +
+          (t.lead_code ? ('Lead: <strong>' + escHtml(t.lead_code) + (t.customer_name ? ' • ' + escHtml(t.customer_name) : '') + '</strong> • ') : '') +
+          'From: ' + escHtml(t.assigned_by_name || 'Management') +
+          (t.due_at ? (' • Due: ' + escHtml(t.due_at)) : '') +
+        '</div>' +
+        (t.remarks ? '<div style="font-size:12px;color:#64748B;margin-top:3px;">' + escHtml(t.remarks) + '</div>' : '') +
+      '</div>' +
+      '<div style="flex-shrink:0;">' +
+        '<button type="button" class="' + btnCls + '" onclick="handleToggleSalesAssignedTask(\'' + escHtml(t.id) + '\', \'' + nextStatus + '\', this)">' + btnLabel + '</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function handleToggleSalesAssignedTask(taskId, nextStatus, btnEl) {
+  if (!taskId) return;
+  var list = Array.isArray(salesState.data && salesState.data.assignedTasks)
+    ? salesState.data.assignedTasks
+    : [];
+  var target = null;
+  for (var i = 0; i < list.length; i++) {
+    if (String(list[i].id) === String(taskId)) {
+      target = list[i];
+      break;
+    }
+  }
+  var prevStatus = target ? target.status : 'Pending';
+  var prevDone = target ? Boolean(target.is_completed) : false;
+
+  if (target) {
+    target.status = nextStatus;
+    target.is_completed = (nextStatus === 'Completed');
+  }
+  if (btnEl) btnEl.disabled = true;
+  renderSalesTasksBadge();
+  renderSalesAssignedTasksModal();
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (btnEl) btnEl.disabled = false;
+      if (!res || !res.success) {
+        if (handleSalesAuthGuard(res)) return;
+        if (target) {
+          target.status = prevStatus;
+          target.is_completed = prevDone;
+        }
+        renderSalesTasksBadge();
+        renderSalesAssignedTasksModal();
+        showSalesToast((res && res.error) || 'Could not update task status.', true);
+        return;
+      }
+      applySalesDeltaMutation(res);
+      showSalesToast(nextStatus === 'Completed' ? 'Task marked completed!' : 'Task reopened.');
+    })
+    .withFailureHandler(function(err) {
+      if (btnEl) btnEl.disabled = false;
+      if (handleSalesAuthGuard(err)) return;
+      if (target) {
+        target.status = prevStatus;
+        target.is_completed = prevDone;
+      }
+      renderSalesTasksBadge();
+      renderSalesAssignedTasksModal();
+      showSalesToast(err && err.message ? err.message : String(err), true);
+    })
+    .salesUpdateAssignedTask(taskId, nextStatus, '', salesState.currentUser.id, getSalesSessionToken());
+}
+
+function switchSalesTab(tabKey) {
+  salesState.activeTab = tabKey;
+  var cards = document.querySelectorAll('.sales-kpi-card');
+  for (var i = 0; i < cards.length; i++) {
+    cards[i].classList.toggle('active', cards[i].getAttribute('data-tab') === tabKey);
+  }
+  var ownedBar = document.getElementById('ownedFilterBar');
+  var visitsBar = document.getElementById('visitsCategoryBar');
+  var engBar = document.getElementById('engCategoryBar');
+
+  if (ownedBar) ownedBar.style.display = (tabKey === 'owned') ? 'grid' : 'none';
+  if (visitsBar) visitsBar.style.display = (tabKey === 'visits') ? 'grid' : 'none';
+  if (engBar) engBar.style.display = (tabKey === 'engineering') ? 'grid' : 'none';
+
+  renderSalesLeads();
+}
+
+function switchOwnedCategory(catKey) {
+  salesState.ownedCategory = catKey;
+  var btns = document.querySelectorAll('#ownedFilterBar .seg-rect-btn');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle('active', btns[i].getAttribute('data-ocat') === catKey);
+  }
+  renderSalesLeads();
+}
+
+function switchVisitsCategory(catKey) {
+  salesState.visitsCategory = catKey;
+  var btns = document.querySelectorAll('#visitsCategoryBar .seg-rect-btn');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle('active', btns[i].getAttribute('data-vcat') === catKey);
+  }
+  renderSalesLeads();
+}
+
+function switchEngCategory(catKey) {
+  salesState.engCategory = catKey;
+  var btns = document.querySelectorAll('#engCategoryBar .seg-rect-btn');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle('active', btns[i].getAttribute('data-ecat') === catKey);
+  }
+  renderSalesLeads();
+}
+
+function toggleLeadCardExpand(leadId) {
+  if (salesState.expandedLeadIds[leadId]) {
+    delete salesState.expandedLeadIds[leadId];
+  } else {
+    salesState.expandedLeadIds[leadId] = true;
+    if (!salesState.loadedLogLeadIds[leadId]) {
+      fetchSalesLeadLogs(leadId);
+    }
+  }
+  renderSalesLeads();
+}
+
+function getFilteredSalesLeads() {
+  var all = (salesState.data && salesState.data.leads) || [];
+  var query = String((document.getElementById('salesSearchInput') && document.getElementById('salesSearchInput').value) || '').trim().toLowerCase();
+  var statusFilter = (document.getElementById('salesStatusFilter') && document.getElementById('salesStatusFilter').value) || 'ALL';
+
+  return all.filter(function(lead) {
+    var status = String(lead.lead_status || '');
+
+    if (salesState.activeTab === 'owned') {
+      if (salesState.ownedCategory === 'followup_today' && !lead.is_followup_today) return false;
+      if (salesState.ownedCategory === 'overdue_calls' && !lead.is_overdue_call) return false;
+    } else if (salesState.activeTab === 'visits') {
+      if (salesState.visitsCategory === 'completed') {
+        if (!lead.is_survey_completed) return false;
+      } else {
+        if (lead.is_survey_completed) return false;
+        if (salesState.visitsCategory === 'today' && !lead.is_visit_today) return false;
+        if (salesState.visitsCategory === 'overdue' && !lead.is_visit_overdue) return false;
+        if (salesState.visitsCategory === 'upcoming' && !lead.is_visit_upcoming) return false;
+      }
+    } else if (salesState.activeTab === 'engineering') {
+      if (!lead.is_quote_design_lead) return false;
+      if (salesState.engCategory === 'quote_pending' && !lead.has_quote_pending) return false;
+      if (salesState.engCategory === 'design_pending' && !lead.has_design_pending) return false;
+      if (salesState.engCategory === 'ready' && !lead.has_ready_for_review) return false;
+    } else if (salesState.activeTab === 'won_loan') {
+      var isWonOrLoan = (status === 'Won' || String(lead.payment_method || '').toLowerCase() === 'loan');
+      if (!isWonOrLoan) return false;
+    }
+
+    if (statusFilter !== 'ALL' && status !== statusFilter) return false;
+
+    if (query) {
+      var hay = [
+        lead.lead_code,
+        lead.customer_name,
+        lead.mobile_number,
+        lead.location,
+        lead.address
+      ].join(' ').toLowerCase();
+      if (hay.indexOf(query) === -1) return false;
+    }
+    return true;
+  });
+}
+
+function renderSalesLeads() {
+  var container = document.getElementById('salesLeadsContainer');
+  if (!container) return;
+
+  var leads = getFilteredSalesLeads();
+  var logsByLead = (salesState.data && salesState.data.logsByLead) || {};
+  var surveysByLead = (salesState.data && salesState.data.surveysByLead) || {};
+  var tasksByLead = (salesState.data && salesState.data.tasksByLead) || {};
+
+  if (leads.length === 0) {
+    var isBootLoading = Boolean(salesState.isHydratingFastShell);
+    container.innerHTML =
+      '<div class="s-lead-card" style="padding:24px;text-align:center;">' +
+      '<h3 style="margin:0 0 6px;font-size:15.5px;">' + (isBootLoading ? 'Loading your Field Sales pipeline...' : 'No leads in this view') + '</h3>' +
+      '<p style="margin:0;font-size:13px;color:#64748B;">' + (isBootLoading ? 'Fetching latest assigned leads and site visits...' : 'Select another filter tab above or tap <strong>+ Add Field Lead</strong>.') + '</p>' +
+      '</div>';
+    return;
+  }
+
+  var html = '';
+  for (var i = 0; i < leads.length; i++) {
+    var lead = leads[i];
+    var isExpanded = Boolean(salesState.expandedLeadIds[lead.id]);
+    var isDeepTarget = salesState.highlightedLeadId && String(lead.id) === salesState.highlightedLeadId;
+    var logs = logsByLead[lead.id] || [];
+    var survey = surveysByLead[lead.id] || null;
+    var tasks = tasksByLead[lead.id] || [];
+    var telHref = formatDialHref(lead.mobile_number);
+    var dealValStr = formatInrCurrency(lead.deal_value_inr);
+    var advValStr = formatInrCurrency(lead.advance_amount_inr);
+
+    html += '<article id="sales-lead-card-' + escHtml(lead.id) + '" class="s-lead-card' + (isDeepTarget ? ' deep-target' : '') + '">';
+
+    html += '<div class="s-lead-head" onclick="toggleLeadCardExpand(\'' + escHtml(lead.id) + '\')">';
+    html += '  <div>';
+    html += '    <div class="s-lead-badges">';
+    html += '      <span class="s-code-pill">' + escHtml(lead.lead_code) + '</span>';
+    html += '      <span class="s-badge ' + getStatusBadgeClass(lead.lead_status) + '">' + escHtml(lead.lead_status) + '</span>';
+    if (dealValStr) html += '<span class="s-badge badge-emerald">' + escHtml(dealValStr) + '</span>';
+    if (lead.is_visit_today) html += '<span class="s-badge badge-amber">⏰ Visit Due Today</span>';
+    if (lead.is_visit_overdue) html += '<span class="s-badge badge-red">🚨 Visit Overdue</span>';
+    if (lead.is_visit_upcoming) html += '<span class="s-badge badge-blue">📅 Upcoming Visit</span>';
+    if (lead.is_followup_today) html += '<span class="s-badge badge-amber">⏰ Call Due Today</span>';
+    if (lead.is_overdue_call) html += '<span class="s-badge badge-red">🚨 Overdue Call</span>';
+    if (lead.has_ready_for_review) html += '<span class="s-badge badge-purple">✅ Ready for Review</span>';
+    if (survey) html += '<span class="s-badge badge-emerald">Survey Completed</span>';
+    html += '    </div>';
+    html += '    <h3 class="s-cust-name">' + escHtml(lead.customer_name) + '</h3>';
+    var waDigits = String(lead.mobile_number || '').replace(/\D/g, '');
+    if (waDigits.length === 10) waDigits = '91' + waDigits;
+    html += '    <div class="s-meta-row">';
+    html += '      <span>' + escHtml(lead.mobile_number) + '</span>';
+    html += '      <span class="s-meta-sep">•</span><span>' + escHtml(lead.location || 'Area N/A') + '</span>';
+    if (lead.system_capacity_kw) {
+      html += '      <span class="s-meta-sep">•</span><span>' + escHtml(lead.system_capacity_kw) + ' kW</span>';
+    }
+    if (lead.site_visit_at) {
+      html += '      <span class="s-meta-sep">•</span><span>Visit: ' + escHtml(lead.site_visit_at) + '</span>';
+    }
+    html += '    </div>';
+    html += '  </div>';
+
+    html += '  <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:10px;flex-shrink:0;" onclick="event.stopPropagation()">';
+    html += '    <div class="s-head-actions">';
+    html += '      <button type="button" class="s-icon-btn" title="Edit Lead" aria-label="Edit Lead" onclick="openSalesEditModal(\'' + escHtml(lead.id) + '\')">' + SVG_ICONS.edit + '</button>';
+    html += '      <button type="button" class="s-icon-btn danger" title="Archive Lead" aria-label="Archive Lead" onclick="openSalesArchiveModal(\'' + escHtml(lead.id) + '\')">' + SVG_ICONS.trash + '</button>';
+    html += '      <button type="button" class="s-icon-btn" title="Expand Details" aria-label="Expand Details" onclick="toggleLeadCardExpand(\'' + escHtml(lead.id) + '\')">' + (isExpanded ? SVG_ICONS.chevUp : SVG_ICONS.chevDown) + '</button>';
+    html += '    </div>';
+    if (waDigits) {
+      html += '    <a href="https://wa.me/' + escHtml(waDigits) + '" target="_blank" rel="noopener noreferrer" title="Chat on WhatsApp" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:#F0FDF4;border:1px solid #BBF7D0;color:#15803D;font-size:11.5px;font-weight:700;text-decoration:none;"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.03 2C6.51 2 2.04 6.47 2.04 11.99c0 1.76.46 3.48 1.34 5L2 22l5.15-1.35a9.95 9.95 0 0 0 4.88 1.27h.01c5.52 0 9.99-4.47 9.99-9.99C22.03 6.47 17.55 2 12.03 2zm5.81 14.21c-.25.7-1.44 1.34-2 1.42-.51.08-1.17.11-1.89-.12-.44-.14-1-.33-1.72-.64-3.02-1.3-4.99-4.34-5.14-4.54-.15-.2-1.23-1.64-1.23-3.13 0-1.49.78-2.22 1.06-2.52.28-.3.61-.38.81-.38.2 0 .41.01.59.01.19 0 .44-.07.69.53.25.6.86 2.1.94 2.25.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.31-.13.61.18.3.79 1.3 1.7 2.11 1.17 1.04 2.15 1.36 2.45 1.51.3.15.48.13.66-.08.18-.2.76-.89.96-1.19.2-.3.4-.25.68-.15.28.1 1.77.83 2.07.98.3.15.5.23.58.35.08.13.08.73-.17 1.43z"/></svg><span>WA</span></a>';
+    }
+    html += '  </div>';
+    html += '</div>';
+
+    html += '<div class="s-quick-bar">';
+    html += '  <a class="s-btn s-btn-secondary s-btn-sm" href="' + escHtml(telHref) + '" target="_top" onclick="event.stopPropagation()">📞 Call</a>';
+    if (survey) {
+      html += '  <button type="button" class="s-btn s-btn-primary s-btn-sm" onclick="openSiteDetailsModal(\'' + escHtml(lead.id) + '\')">View Site Details</button>';
+    } else {
+      html += '  <button type="button" class="s-btn s-btn-primary s-btn-sm" onclick="openSurveyModal(\'' + escHtml(lead.id) + '\')">Log Site Visit</button>';
+    }
+    html += '  <button type="button" class="s-btn s-btn-emerald s-btn-sm" onclick="openDealLoanModal(\'' + escHtml(lead.id) + '\')">Update / Close</button>';
+    html += '</div>';
+
+    if (isExpanded) {
+      html += '<div class="s-lead-body">';
+
+      if (survey) {
+        html += '<div class="s-site-banner">';
+        html += '  <div class="s-site-banner-info">';
+        html += '    <strong>Site Survey Recorded</strong> (' + escHtml(survey.recommended_kw || '-') + ' kW • ' + escHtml(survey.roof_structure || '') +
+          (survey.panel_brand ? ' • ' + escHtml(survey.panel_brand) : '') + ')';
+        html += '    <div class="s-site-banner-sub">Tap to view equipment specs, split cable meters, GPS pin &amp; 360° video</div>';
+        html += '  </div>';
+        html += '  <button type="button" class="s-btn s-btn-primary s-btn-sm" onclick="openSiteDetailsModal(\'' + escHtml(lead.id) + '\')">View Site Details</button>';
+        html += '</div>';
+      }
+
+      html += '  <div class="s-kv-grid">';
+      html += '    <div class="s-kv-item"><div class="s-kv-label">Monthly Bill</div><div class="s-kv-val">' + escHtml(lead.monthly_electricity_bill || 'N/A') + '</div></div>';
+      html += '    <div class="s-kv-item"><div class="s-kv-label">Next Follow-Up</div><div class="s-kv-val">' + escHtml(lead.next_followup_at || 'Not Set') + '</div></div>';
+      html += '    <div class="s-kv-item"><div class="s-kv-label">Telecaller</div><div class="s-kv-val">' + escHtml(lead.telecaller_name || 'Direct') + '</div></div>';
+      html += '    <div class="s-kv-item"><div class="s-kv-label">Payment Mode</div><div class="s-kv-val">' + escHtml(lead.payment_method || 'Self-Funded') + '</div></div>';
+      if (dealValStr) {
+        html += '    <div class="s-kv-item"><div class="s-kv-label">Deal Value</div><div class="s-kv-val" style="color:#059669;">' + escHtml(dealValStr) + '</div></div>';
+      }
+      if (advValStr) {
+        html += '    <div class="s-kv-item"><div class="s-kv-label">Advance Collected</div><div class="s-kv-val" style="color:#2563EB;">' + escHtml(advValStr + (lead.advance_payment_mode ? ' (' + lead.advance_payment_mode + ')' : '')) + '</div></div>';
+      }
+      if (lead.address) {
+        html += '    <div class="s-kv-item full"><div class="s-kv-label">Site Address</div><div class="s-kv-val">' + escHtml(lead.address) + '</div></div>';
+      }
+      if (lead.solar_requirements) {
+        html += '    <div class="s-kv-item full"><div class="s-kv-label">Customer Requirements</div><div class="s-kv-val">' + escHtml(lead.solar_requirements) + '</div></div>';
+      }
+      html += '  </div>';
+
+      var currentLoanVal = (String(lead.payment_method || '').toLowerCase() === 'loan' && lead.loan_status)
+        ? String(lead.loan_status)
+        : 'Not Applicable (Self-Funded)';
+      html += '<div class="s-inline-loan-row">';
+      html += '  <label for="inlineLoanSel-' + escHtml(lead.id) + '">Loan Status (Direct Update)</label>';
+      html += '  <select id="inlineLoanSel-' + escHtml(lead.id) + '" class="s-inline-loan-select" onchange="handleInlineLoanStatusChange(\'' + escHtml(lead.id) + '\', this)">';
+      for (var ln = 0; ln < INLINE_LOAN_OPTIONS.length; ln++) {
+        var optVal = INLINE_LOAN_OPTIONS[ln];
+        var isSelected = (optVal === currentLoanVal) ? ' selected' : '';
+        html += '    <option value="' + escHtml(optVal) + '"' + isSelected + '>' + escHtml(optVal) + '</option>';
+      }
+      html += '  </select>';
+      html += '</div>';
+
+      if (tasks.length > 0) {
+        html += '<div class="s-subbox">';
+        html += '  <div class="s-subbox-title">Quotation &amp; 3D Design Deliverables</div>';
+        for (var t = 0; t < tasks.length; t++) {
+          var tk = tasks[t];
+          var isDesignTask = String(tk.task_type || '').toLowerCase() === 'design';
+          var deskLabel = isDesignTask ? '3D Design Desk' : 'Quotation Desk';
+          var isApprovedTask = String(tk.status || '') === 'Approved';
+          var deliv = tk.deliverables || { files: [], video: null };
+          var fileList = Array.isArray(deliv.files) ? deliv.files : [];
+
+          html += '  <div class="s-deliverable-card">';
+          html += '    <div class="s-deliverable-top">';
+          html += '      <div class="s-deliverable-info">';
+          html += '        <span><strong>' + escHtml(deskLabel) + '</strong> • ' + escHtml(tk.assignee_name) + '</span>';
+          html += '        <span class="s-badge ' + getTaskBadgeClass(tk.status) + '">' + escHtml(tk.status) + '</span>';
+          html += '      </div>';
+          html += '    </div>';
+
+          if (fileList.length > 0 || deliv.video) {
+            html += '    <div class="s-deliverable-files">';
+            for (var f = 0; f < fileList.length; f++) {
+              var fObj = fileList[f];
+              var cleanShortLabel = isDesignTask
+                ? ('Sheet ' + (f + 1))
+                : (fileList.length > 1 ? ('Quotation ' + (f + 1)) : 'Quotation');
+              var hoverTitle = fObj.label || fObj.name || cleanShortLabel;
+              var hrefUrl = fObj.viewUrl || fObj.downloadUrl || '#';
+              html += '      <a class="s-chip-link" href="' + escHtml(hrefUrl) + '" target="_blank" rel="noopener" title="' + escHtml(hoverTitle) + '">📄 ' + escHtml(cleanShortLabel) + ' ↗</a>';
+            }
+            if (deliv.video && (deliv.video.viewUrl || deliv.video.streamUrl)) {
+              var directVidHref = toDirectDriveViewUrlSales(deliv.video.viewUrl || deliv.video.streamUrl, deliv.video.fileId);
+              html += '      <a class="s-chip-link" href="' + escHtml(directVidHref) + '" target="_blank" rel="noopener">🎬 Open 3D Video ↗</a>';
+            }
+            html += '    </div>';
+          }
+
+          html += '    <div class="s-deliverable-actions">';
+          if (!isApprovedTask && (fileList.length > 0 || tk.external_url || tk.status === 'Ready for Review')) {
+            html += '      <button type="button" class="s-btn s-btn-emerald s-btn-xs" onclick="handleApproveDeliverableClean(\'' + escHtml(tk.id) + '\', \'' + escHtml(lead.id) + '\', this)">Approve</button>';
+          } else if (isApprovedTask) {
+            html += '      <span class="s-badge badge-emerald">Approved</span>';
+          }
+          html += '      <button type="button" class="s-btn s-btn-warn-outline s-btn-xs" onclick="openReassignTaskModal(\'' + escHtml(tk.id) + '\', \'' + escHtml(lead.id) + '\', \'' + escHtml(deskLabel) + '\')">Reassign / Revision</button>';
+          html += '    </div>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+
+      html += '<div class="s-subbox">';
+      html += '  <div class="s-subbox-title">Interaction History (' + logs.length + ')</div>';
+      html += '  <div class="s-logs-box">';
+      if (logs.length === 0) {
+        var loadingLogsMsg = salesState.loadingLogLeadIds[lead.id]
+          ? 'Loading interaction history...'
+          : 'No interaction logs recorded yet.';
+        html += '    <div style="font-size:12.5px;color:#64748B;">' + loadingLogsMsg + '</div>';
+      } else {
+        for (var l = 0; l < logs.length; l++) {
+          var lg = logs[l];
+          html += '    <div class="s-log-item">';
+          html += '      <div class="s-log-head"><strong>' + escHtml(lg.interaction_type) + ' • ' + escHtml(lg.employee_name) + '</strong><span>' + escHtml(lg.created_at) + '</span></div>';
+          html += '      <div>' + escHtml(lg.remarks || lg.outcome) + '</div>';
+          html += '    </div>';
+        }
+      }
+      html += '  </div>';
+      html += '</div>';
+      html += '</div>';
+    }
+
+    html += '</article>';
+  }
+
+  container.innerHTML = html;
+}
+
+/**
+ * ============================================================================
+ * KYPAS SOLAR v2.2 — SALES EXECUTIVE PORTAL CLIENT LOGIC (JS_Sales.html)
+ * PART 2 OF 2: Clean Approve, Reassign/Revision, Direct Drive Site Media,
+ *              Two-Phase Commit Survey (150 MB Resumable 360° Video) & Closed-Won
+ * (Append directly below Part 1 inside JS_Sales.html)
+ * ============================================================================
+ */
+
+function handleInlineLoanStatusChange(leadId, selectEl) {
+  if (!leadId || !selectEl) return;
+  var newLoanStatus = selectEl.value;
+  selectEl.disabled = true;
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      selectEl.disabled = false;
+      if (!res || !res.success) {
+        if (handleSalesAuthGuard(res)) return;
+        showSalesToast((res && res.error) || 'Failed to update loan status.', true);
+        return;
+      }
+      salesState.expandedLeadIds[leadId] = true;
+      applySalesDeltaMutation(res);
+      showSalesToast('Loan status updated: ' + newLoanStatus);
+    })
+    .withFailureHandler(function(err) {
+      selectEl.disabled = false;
+      if (handleSalesAuthGuard(err)) return;
+      showSalesToast(err && err.message ? err.message : String(err), true);
+    })
+    .updateSalesInlineLoanStatus(leadId, newLoanStatus, salesState.currentUser.id, getSalesSessionToken());
+}
+
+/**
+ * Clean Approve action: Marks Quotation or 3D Design deliverable Approved
+ * and advances the lead without forcing an external wa.me WhatsApp redirect.
+ */
+function handleApproveDeliverableClean(taskId, leadId, btnEl) {
+  if (!taskId) return;
+  var originalText = btnEl ? btnEl.textContent : 'Approve';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = 'Approving...';
+  }
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = originalText;
+      }
+      if (!res || !res.success) {
+        if (handleSalesAuthGuard(res)) return;
+        showSalesToast((res && res.error) || 'Could not approve deliverable.', true);
+        return;
+      }
+      if (leadId) salesState.expandedLeadIds[leadId] = true;
+      applySalesDeltaMutation(res);
+      showSalesToast('Deliverable approved & lead updated.');
+    })
+    .withFailureHandler(function(err) {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = originalText;
+      }
+      if (handleSalesAuthGuard(err)) return;
+      showSalesToast(err && err.message ? err.message : String(err), true);
+    })
+    .approveAndSendSalesDeliverable(taskId, salesState.currentUser.id, getSalesSessionToken());
+}
+
+/**
+ * Permanent Reassign / Revision modal trigger & submitter.
+ */
+function openReassignTaskModal(taskId, leadId, deskLabel) {
+  var lead = findLeadById(leadId);
+  document.getElementById('reassignTaskId').value = taskId || '';
+  document.getElementById('reassignLeadId').value = leadId || '';
+  document.getElementById('reassignTaskEyebrow').textContent =
+    (lead ? lead.lead_code + ' • ' : '') + (deskLabel || 'DELIVERABLE REVISION');
+  document.getElementById('reassignTaskTitle').textContent = 'Reassign / Request Revision';
+  document.getElementById('reassignRevisionRemarks').value = '';
+  openSalesModal('salesReassignTaskModal');
+  setTimeout(function() {
+    var inp = document.getElementById('reassignRevisionRemarks');
+    if (inp) inp.focus();
+  }, 80);
+}
+
+function handleReassignTaskSubmit() {
+  var taskId = document.getElementById('reassignTaskId').value;
+  var leadId = document.getElementById('reassignLeadId').value;
+  var remarks = String(document.getElementById('reassignRevisionRemarks').value || '').trim();
+
+  if (!remarks) {
+    showSalesToast('Please enter revision remarks before reassigning.', true);
+    document.getElementById('reassignRevisionRemarks').focus();
+    return;
+  }
+
+  setBtnLoading('reassignSubmitBtn', true, 'Send for Revision', 'Sending...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      setBtnLoading('reassignSubmitBtn', false, 'Send for Revision', 'Sending...');
+      if (!res || !res.success) {
+        if (handleSalesAuthGuard(res)) return;
+        showSalesToast((res && res.error) || 'Could not reassign deliverable.', true);
+        return;
+      }
+      if (leadId) salesState.expandedLeadIds[leadId] = true;
+      applySalesDeltaMutation(res);
+      closeSalesModal('salesReassignTaskModal');
+      showSalesToast('Sent back for revision!');
+    })
+    .withFailureHandler(function(err) {
+      setBtnLoading('reassignSubmitBtn', false, 'Send for Revision', 'Sending...');
+      if (handleSalesAuthGuard(err)) return;
+      showSalesToast(err && err.message ? err.message : String(err), true);
+    })
+    .reassignSalesDeliverableTask(taskId, remarks, salesState.currentUser.id, getSalesSessionToken());
+}
+
+/**
+ * Displays complete structured technical specifications, split cable meters & categorized media.
+ */
+function openSiteDetailsModal(leadId) {
+  var lead = findLeadById(leadId);
+  var survey = (salesState.data.surveysByLead || {})[leadId] || null;
+  if (!lead || !survey) {
+    openSurveyModal(leadId);
+    return;
+  }
+
+  document.getElementById('siteDetailsEyebrow').textContent =
+    lead.lead_code + ' • Completed Site Survey';
+  document.getElementById('siteDetailsTitle').textContent =
+    lead.customer_name + ' — Site Details';
+
+  var editBtn = document.getElementById('siteDetailsEditSurveyBtn');
+  if (editBtn) {
+    editBtn.onclick = function() {
+      closeSalesModal('siteDetailsModal');
+      openSurveyModal(leadId);
+    };
+  }
+
+  var hasSplitCables = Boolean(
+    survey.dc_cable_meters || survey.ac_cable_meters || survey.earthing_cable_meters
+  );
+
+  var html = '';
+  html += '<div class="s-kv-grid">';
+  html += '  <div class="s-kv-item"><div class="s-kv-label">Recommended Capacity</div><div class="s-kv-val">' + escHtml(survey.recommended_kw || '-') + ' kW</div></div>';
+  html += '  <div class="s-kv-item"><div class="s-kv-label">Roof Structure</div><div class="s-kv-val">' + escHtml(survey.roof_structure || 'N/A') + '</div></div>';
+  html += '  <div class="s-kv-item"><div class="s-kv-label">System Type</div><div class="s-kv-val">' + escHtml(survey.system_type || 'N/A') + '</div></div>';
+  html += '  <div class="s-kv-item"><div class="s-kv-label">Connection Type</div><div class="s-kv-val">' + escHtml(survey.connection_phase || 'N/A') + '</div></div>';
+  html += '  <div class="s-kv-item"><div class="s-kv-label">Panel Brand</div><div class="s-kv-val">' + escHtml(survey.panel_brand || 'N/A') + '</div></div>';
+  html += '  <div class="s-kv-item"><div class="s-kv-label">Inverter Brand &amp; Phase</div><div class="s-kv-val">' + escHtml([survey.inverter_brand, survey.inverter_phase].filter(Boolean).join(' • ') || 'N/A') + '</div></div>';
+  html += '  <div class="s-kv-item"><div class="s-kv-label">Structure Type &amp; Height</div><div class="s-kv-val">' + escHtml([survey.structure_type, survey.structure_height].filter(Boolean).join(' • ') || 'N/A') + '</div></div>';
+  html += '  <div class="s-kv-item"><div class="s-kv-label">Building Height</div><div class="s-kv-val">' + escHtml(survey.building_height || 'N/A') + '</div></div>';
+
+  if (hasSplitCables) {
+    html += '  <div class="s-kv-item"><div class="s-kv-label">DC Cable Required</div><div class="s-kv-val">' + escHtml(survey.dc_cable_meters ? survey.dc_cable_meters + ' m' : '0 m') + '</div></div>';
+    html += '  <div class="s-kv-item"><div class="s-kv-label">AC Cable Required</div><div class="s-kv-val">' + escHtml(survey.ac_cable_meters ? survey.ac_cable_meters + ' m' : '0 m') + '</div></div>';
+    html += '  <div class="s-kv-item full"><div class="s-kv-label">Earthing Cable Required</div><div class="s-kv-val">' + escHtml(survey.earthing_cable_meters ? survey.earthing_cable_meters + ' m' : '0 m') + '</div></div>';
+  } else if (survey.cables_required) {
+    html += '  <div class="s-kv-item full"><div class="s-kv-label">Cables Required (Legacy)</div><div class="s-kv-val">' + escHtml(survey.cables_required) + '</div></div>';
+  }
+
+  if (survey.gps_coordinates) {
+    html += '  <div class="s-kv-item full"><div class="s-kv-label">GPS Coordinates</div><div class="s-kv-val">' + escHtml(survey.gps_coordinates) + '</div></div>';
+  }
+  if (survey.notes) {
+    html += '  <div class="s-kv-item full"><div class="s-kv-label">Technical &amp; Discussion Notes</div><div class="s-kv-val">' + escHtml(survey.notes) + '</div></div>';
+  }
+  html += '</div>';
+
+  html += '<div class="s-subbox" style="margin-top:0;">';
+  html += '  <div class="s-subbox-title">Captured Site Evidence &amp; 360° Media</div>';
+  html += '  <div class="media-link-grid">';
+  if (survey.maps_location_url) {
+    html += '<a class="media-link-card" href="' + escHtml(survey.maps_location_url) + '" target="_blank" rel="noopener"><span>📍 Google Maps Pin</span><span class="media-link-tag">Open Map</span></a>';
+  }
+  if (survey.selfie_url) {
+    html += '<a class="media-link-card" href="' + escHtml(survey.selfie_url) + '" target="_blank" rel="noopener"><span>🤳 Customer Site Selfie</span><span class="media-link-tag">View Photo</span></a>';
+  }
+  if (survey.video_url) {
+    var direct360Href = toDirectDriveViewUrlSales(survey.video_url);
+    html += '<a class="media-link-card" href="' + escHtml(direct360Href) + '" target="_blank" rel="noopener"><span>🎥 360° Site Video</span><span class="media-link-tag">Open Drive</span></a>';
+  }
+  if (survey.inverter_photo_url) {
+    html += '<a class="media-link-card" href="' + escHtml(survey.inverter_photo_url) + '" target="_blank" rel="noopener"><span>1. Inverter Position</span><span class="media-link-tag">View Photo</span></a>';
+  }
+  if (survey.earthing_photo_url) {
+    html += '<a class="media-link-card" href="' + escHtml(survey.earthing_photo_url) + '" target="_blank" rel="noopener"><span>2. Earthing Position</span><span class="media-link-tag">View Photo</span></a>';
+  }
+  if (survey.dimensions_photo_url) {
+    html += '<a class="media-link-card" href="' + escHtml(survey.dimensions_photo_url) + '" target="_blank" rel="noopener"><span>3. Site Dimensions</span><span class="media-link-tag">View Photo</span></a>';
+  }
+  var otherPhotos = Array.isArray(survey.other_photos) ? survey.other_photos : [];
+  if (otherPhotos.length > 0) {
+    for (var op = 0; op < otherPhotos.length; op++) {
+      html += '<a class="media-link-card" href="' + escHtml(otherPhotos[op]) + '" target="_blank" rel="noopener"><span>4. Other Photo ' + (op + 1) + '</span><span class="media-link-tag">View Photo</span></a>';
+    }
+  } else if (Array.isArray(survey.photo_urls)) {
+    for (var p = 0; p < survey.photo_urls.length; p++) {
+      var u = survey.photo_urls[p];
+      if (u && u !== survey.inverter_photo_url && u !== survey.earthing_photo_url && u !== survey.dimensions_photo_url) {
+        html += '<a class="media-link-card" href="' + escHtml(u) + '" target="_blank" rel="noopener"><span>Site Photo ' + (p + 1) + '</span><span class="media-link-tag">View Photo</span></a>';
+      }
+    }
+  }
+  html += '  </div>';
+  html += '</div>';
+
+  document.getElementById('siteDetailsBody').innerHTML = html;
+  openSalesModal('siteDetailsModal');
+}
+
+function findLeadById(leadId) {
+  var leads = (salesState.data && salesState.data.leads) || [];
+  for (var i = 0; i < leads.length; i++) {
+    if (leads[i].id === leadId) return leads[i];
+  }
+  return null;
+}
+
+function openSalesModal(modalId) {
+  var el = document.getElementById(modalId);
+  if (el) el.classList.add('open');
+}
+
+function closeSalesModal(modalId) {
+  var el = document.getElementById(modalId);
+  if (el) el.classList.remove('open');
+  flushQueuedSalesSync();
+}
+
+function onSurveyInverterBrandChange() {
+  toggleSurveyCustomField('surveyInverterBrandSelect', 'surveyInverterBrandCustom');
+  var wrap = document.getElementById('surveyInverterPhaseWrap');
+  if (wrap) wrap.style.display = document.getElementById('surveyInverterBrandSelect').value ? '' : 'none';
+}
+
+function onSurveyStructureTypeChange(presetHeight) {
+  var stEl = document.getElementById('surveyStructureType');
+  var sel = document.getElementById('surveyStructureHeightSelect');
+  if (!stEl || !sel) return;
+  var isAlu = stEl.value === 'Aluminium Railing Structure';
+  var opts = isAlu
+    ? [
+        'Mini rails',
+        '200 mm aluminium rails',
+        '300 mm aluminium rails'
+      ]
+    : [
+        'South 1 ft / North 2 ft',
+        'South 3 ft / North 4 ft',
+        'South 5 ft / North 6 ft',
+        'South 6 ft / North 8 ft',
+        'South 7 ft / North 9 ft',
+        'South 8 ft / North 10 ft',
+        'South 9 ft / North 11 ft'
+      ];
+  var html = opts.map(function (o) {
+    return '<option value="' + escHtml(o) + '">' + escHtml(o) + '</option>';
+  }).join('');
+  html += '<option value="CUSTOM">Custom Structure Height...</option>';
+  sel.innerHTML = html;
+  var fallback = isAlu ? 'Mini rails' : 'South 1 ft / North 2 ft';
+  setSurveyDropdownOrCustom('surveyStructureHeightSelect', 'surveyStructureHeightCustom', presetHeight, fallback);
+}
+
+function toggleSurveyCustomField(selectId, customInputId) {
+  var sel = document.getElementById(selectId);
+  var inp = document.getElementById(customInputId);
+  if (!sel || !inp) return;
+  var isCustom = sel.value === 'CUSTOM';
+  inp.style.display = isCustom ? 'block' : 'none';
+  if (isCustom) inp.focus();
+}
+
+function setSurveyDropdownOrCustom(selectId, customInputId, rawValue, defaultOption) {
+  var sel = document.getElementById(selectId);
+  var inp = document.getElementById(customInputId);
+  if (!sel) return;
+  var val = String(rawValue || '').trim();
+  if (!val) {
+    sel.value = defaultOption;
+    if (inp) { inp.value = ''; inp.style.display = 'none'; }
+    return;
+  }
+  var matched = false;
+  for (var i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].value === val) {
+      sel.value = val;
+      matched = true;
+      break;
+    }
+  }
+  if (matched) {
+    if (inp) { inp.value = ''; inp.style.display = 'none'; }
+  } else {
+    sel.value = 'CUSTOM';
+    if (inp) { inp.value = val; inp.style.display = 'block'; }
+  }
+}
+
+function resolveSurveyDropdownOrCustom(selectId, customInputId) {
+  var sel = document.getElementById(selectId);
+  if (!sel) return '';
+  if (sel.value === 'CUSTOM') {
+    var inp = document.getElementById(customInputId);
+    return inp ? String(inp.value || '').trim() : '';
+  }
+  return String(sel.value || '').trim();
+}
+
+function toggleCustomBillInput(selectId, customInputId) {
+  var sel = document.getElementById(selectId);
+  var wrap = document.getElementById(customInputId + 'Wrap');
+  if (sel && wrap) {
+    wrap.style.display = (sel.value === 'CUSTOM') ? 'block' : 'none';
+  }
+}
+
+function resolveBillValue(selectId, customInputId) {
+  var sel = document.getElementById(selectId);
+  if (!sel) return '';
+  if (sel.value === 'CUSTOM') {
+    var raw = String((document.getElementById(customInputId) && document.getElementById(customInputId).value) || '').trim();
+    return raw ? '₹' + raw : '';
+  }
+  return sel.value;
+}
+
+function toggleSalesCustomTime(selectId, customInputId) {
+  var sel = document.getElementById(selectId);
+  var customEl = document.getElementById(customInputId);
+  if (!sel || !customEl) return;
+  customEl.style.display = (sel.value === 'CUSTOM') ? 'block' : 'none';
+}
+
+function setSalesTimeField(selectId, customInputId, hhmm) {
+  var sel = document.getElementById(selectId);
+  var customEl = document.getElementById(customInputId);
+  if (!sel) return;
+  var cleanTime = String(hhmm || '').trim().substring(0, 5);
+  if (sel.tagName !== 'SELECT') {
+    sel.value = cleanTime;
+    return;
+  }
+  var matched = false;
+  for (var i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].value === cleanTime) {
+      sel.value = cleanTime;
+      matched = true;
+      break;
+    }
+  }
+  if (!matched && cleanTime) {
+    sel.value = 'CUSTOM';
+    if (customEl) customEl.value = cleanTime;
+  } else if (customEl) {
+    customEl.value = '';
+  }
+  toggleSalesCustomTime(selectId, customInputId);
+}
+
+function resolveSalesTimeField(selectId, customInputId) {
+  var sel = document.getElementById(selectId);
+  if (!sel) return '';
+  if (sel.tagName === 'SELECT' && sel.value === 'CUSTOM') {
+    var customEl = document.getElementById(customInputId);
+    return customEl ? String(customEl.value || '').trim() : '';
+  }
+  return String(sel.value || '').trim();
+}
+
+function setBtnLoading(btnId, isLoading, defaultLabel, loadingLabel) {
+  var btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.disabled = isLoading;
+  btn.textContent = isLoading ? loadingLabel : defaultLabel;
+}
+
+function setBackgroundUploadPill(visible, text) {
+  var pill = document.getElementById('salesBgUploadPill');
+  var label = document.getElementById('salesBgUploadText');
+  if (!pill) return;
+  if (visible) {
+    if (label && text) label.textContent = text;
+    pill.classList.add('show');
+  } else {
+    pill.classList.remove('show');
+  }
+}
+
+function updateSurveyDispatchPreview() {
+  var chkQ = document.getElementById('chkDispatchQuotation');
+  var chkD = document.getElementById('chkDispatchDesign');
+  var cardQ = document.getElementById('cardDispatchQuotation');
+  var cardD = document.getElementById('cardDispatchDesign');
+  var preview = document.getElementById('surveyDispatchPreview');
+
+  var wantQ = Boolean(chkQ && chkQ.checked);
+  var wantD = Boolean(chkD && chkD.checked);
+
+  if (cardQ) cardQ.classList.toggle('checked', wantQ);
+  if (cardD) cardD.classList.toggle('checked', wantD);
+
+  if (!preview) return;
+  if (wantQ && wantD) {
+    preview.textContent = 'Auto Stage: Quote / Design Required • Forwarded to Quotation & 3D Design Desks';
+  } else if (wantQ) {
+    preview.textContent = 'Auto Stage: Quotation Required • Forwarded to Quotation Desk';
+  } else if (wantD) {
+    preview.textContent = 'Auto Stage: Design Required • Forwarded to 3D Design Desk';
+  } else {
+    preview.textContent = 'Auto Stage: Interested • No Quotation/Design Desk Dispatch';
+  }
+}
+
+function buildSplitCablesSummaryLocal(dcVal, acVal, earthingVal, legacyVal) {
+  var parts = [];
+  if (dcVal) parts.push('DC: ' + dcVal + 'm');
+  if (acVal) parts.push('AC: ' + acVal + 'm');
+  if (earthingVal) parts.push('Earthing: ' + earthingVal + 'm');
+  if (parts.length > 0) return parts.join(' • ');
+  return String(legacyVal || '').trim();
+}
+
+/* --------------------------------------------------------------------------
+ * 1. LOG SITE VISIT — TWO-PHASE COMMIT & 3-WORKER PARALLEL UPLOAD POOL
+ * -------------------------------------------------------------------------- */
+function openSurveyModal(leadId) {
+  var lead = findLeadById(leadId);
+  if (!lead) return;
+  var existingSurvey = (salesState.data.surveysByLead || {})[leadId] || null;
+
+  document.getElementById('surveyLeadId').value = lead.id;
+  document.getElementById('surveyLeadCode').value = lead.lead_code;
+  document.getElementById('surveyCustomerName').value = lead.customer_name;
+  document.getElementById('surveySurveyId').value = (existingSurvey && existingSurvey.id) || '';
+  document.getElementById('surveyModalEyebrow').textContent =
+    lead.lead_code + ' • ' + (lead.location || 'Site Location');
+  document.getElementById('surveyModalTitle').textContent =
+    'Site Visit: ' + lead.customer_name;
+
+  var existingGps = (existingSurvey && existingSurvey.gps_coordinates) || '';
+  var existingMaps = (existingSurvey && existingSurvey.maps_location_url) || '';
+  document.getElementById('surveyGpsCoords').value = existingGps;
+  document.getElementById('surveyMapsUrl').value = existingMaps;
+
+  var gpsBadge = document.getElementById('gpsCaptureBadge');
+  var gpsBtn = document.getElementById('captureGpsBtn');
+  if (existingGps || existingMaps) {
+    gpsBadge.textContent = existingGps ? ('Pinned: ' + existingGps) : 'Maps URL Saved';
+    gpsBadge.style.color = '#059669';
+    gpsBtn.textContent = 'Re-Capture GPS';
+  } else {
+    gpsBadge.textContent = 'Not captured';
+    gpsBadge.style.color = '#64748B';
+    gpsBtn.textContent = 'Capture Live GPS';
+  }
+
+  document.getElementById('surveyRoofStructure').value = (existingSurvey && existingSurvey.roof_structure) || 'RCC Flat Roof';
+  document.getElementById('surveySystemType').value = (existingSurvey && existingSurvey.system_type) || 'On-Grid';
+  document.getElementById('surveyConnectionPhase').value = (existingSurvey && existingSurvey.connection_phase) || 'Domestic (Single Phase)';
+  document.getElementById('surveyRecommendedKw').value = (existingSurvey && existingSurvey.recommended_kw) || lead.system_capacity_kw || '';
+
+  setSurveyDropdownOrCustom('surveyPanelBrandSelect', 'surveyPanelBrandCustom', existingSurvey && existingSurvey.panel_brand, 'Waaree');
+  setSurveyDropdownOrCustom('surveyInverterBrandSelect', 'surveyInverterBrandCustom', existingSurvey && existingSurvey.inverter_brand, 'Sungrow');
+  onSurveyInverterBrandChange();
+  setSurveyDropdownOrCustom('surveyInverterPhaseSelect', 'surveyInverterPhaseCustom', existingSurvey && existingSurvey.inverter_phase, 'Single Phase');
+  document.getElementById('surveyStructureType').value = (existingSurvey && existingSurvey.structure_type) || 'HDG';
+  onSurveyStructureTypeChange(existingSurvey && existingSurvey.structure_height);
+  setSurveyDropdownOrCustom('surveyBuildingHeightSelect', 'surveyBuildingHeightCustom', existingSurvey && existingSurvey.building_height, 'G+1');
+
+  document.getElementById('surveyDcCableMeters').value = (existingSurvey && existingSurvey.dc_cable_meters) || '';
+  document.getElementById('surveyAcCableMeters').value = (existingSurvey && existingSurvey.ac_cable_meters) || '';
+  document.getElementById('surveyEarthingCableMeters').value = (existingSurvey && existingSurvey.earthing_cable_meters) || '';
+  document.getElementById('surveyNotes').value = (existingSurvey && existingSurvey.notes) || '';
+
+  var stLower = String(lead.lead_status || '').toLowerCase();
+  var chkQ = document.getElementById('chkDispatchQuotation');
+  var chkD = document.getElementById('chkDispatchDesign');
+  if (stLower === 'quote / design required') {
+    if (chkQ) chkQ.checked = true;
+    if (chkD) chkD.checked = true;
+  } else if (stLower === 'design required') {
+    if (chkQ) chkQ.checked = false;
+    if (chkD) chkD.checked = true;
+  } else {
+    if (chkQ) chkQ.checked = true;
+    if (chkD) chkD.checked = false;
+  }
+  updateSurveyDispatchPreview();
+
+  var fDate = '';
+  var fTime = '12:00';
+  if (lead.next_followup_at) {
+    var parts = String(lead.next_followup_at).trim().split(/\s+/);
+    if (parts[0] && /^\d{4}-\d{2}-\d{2}$/.test(parts[0])) fDate = parts[0];
+    if (parts[1] && /^\d{2}:\d{2}/.test(parts[1])) fTime = parts[1].substring(0, 5);
+  }
+  document.getElementById('surveyNextFollowupDate').value = fDate;
+  setSalesTimeField('surveyNextFollowupTime', 'surveyNextFollowupTimeCustom', fTime);
+
+  document.getElementById('surveySelfieFile').value = '';
+  document.getElementById('surveyVideo360File').value = '';
+  document.getElementById('surveyInverterPhotoFile').value = '';
+  document.getElementById('surveyEarthingPhotoFile').value = '';
+  document.getElementById('surveyDimensionsPhotoFile').value = '';
+  document.getElementById('surveyOtherPhotosFiles').value = '';
+
+  openSalesModal('surveyModal');
+}
+
+function captureSiteGps() {
+  if (!navigator.geolocation) {
+    showSalesToast('Geolocation is not supported on this device browser.', true);
+    return;
+  }
+  var btn = document.getElementById('captureGpsBtn');
+  var badge = document.getElementById('gpsCaptureBadge');
+  btn.disabled = true;
+  btn.textContent = 'Locating...';
+
+  navigator.geolocation.getCurrentPosition(
+    function(pos) {
+      var lat = pos.coords.latitude.toFixed(6);
+      var lng = pos.coords.longitude.toFixed(6);
+      document.getElementById('surveyGpsCoords').value = lat + ', ' + lng;
+      document.getElementById('surveyMapsUrl').value = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+      badge.textContent = 'Captured: ' + lat + ', ' + lng;
+      badge.style.color = '#059669';
+      btn.disabled = false;
+      btn.textContent = 'Re-Capture GPS';
+      showSalesToast('Live GPS coordinates & Google Maps link captured.');
+    },
+    function(err) {
+      btn.disabled = false;
+      btn.textContent = 'Capture Live GPS';
+      showSalesToast('Unable to get GPS: ' + err.message, true);
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+  );
+}
+
+function compressImageToBase64(file, maxDim, quality) {
+  return new Promise(function(resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var img = new Image();
+      img.onload = function() {
+        var w = img.width;
+        var h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else { w = Math.round((w * maxDim) / h); h = maxDim; }
+        }
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        var dataUrl = canvas.toDataURL('image/jpeg', quality);
+        var base64Data = dataUrl.split(',')[1];
+        var cleanName = file.name.replace(/\.[^/.]+$/, '') + '.jpg';
+        resolve({ base64Data: base64Data, mimeType: 'image/jpeg', fileName: cleanName });
+      };
+      img.onerror = function() { reject(new Error('Failed to decode image: ' + file.name)); };
+      img.src = e.target.result;
+    };
+    reader.onerror = function() { reject(new Error('Failed to read file: ' + file.name)); };
+    reader.readAsDataURL(file);
+  });
+}
+
+function readBinaryFileToBase64(file) {
+  return new Promise(function(resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var result = String(e.target.result || '');
+      var base64Data = result.indexOf(',') !== -1 ? result.split(',')[1] : result;
+      resolve({ base64Data: base64Data, mimeType: file.type || 'video/mp4', fileName: file.name });
+    };
+    reader.onerror = function() { reject(new Error('Failed to read video file: ' + file.name)); };
+    reader.readAsDataURL(file);
+  });
+}
+
+function uploadSingleMediaAtomic(leadCode, customerName, mediaCategory, fileObj) {
+  return new Promise(function(resolve, reject) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.success) {
+          resolve(res);
+        } else {
+          handleSalesAuthGuard(res);
+          reject(new Error((res && res.error) || 'Drive upload failed for ' + fileObj.fileName));
+        }
+      })
+      .withFailureHandler(function(err) {
+        handleSalesAuthGuard(err);
+        reject(new Error(err && err.message ? err.message : String(err)));
+      })
+      .uploadSurveyMediaFile(leadCode, customerName, mediaCategory, fileObj, getSalesSessionToken());
+  });
+}
+
+/**
+ * Direct browser-to-Drive chunked resumable upload for 50-60s 360° site videos (up to 150 MB).
+ * Streams 12 MB slices with automatic retry per chunk, bypassing Apps Script base64 limits.
+ */
+function uploadVideoResumableToDrive(leadCode, customerName, videoFile, onProgressPct) {
+  return new Promise(function(resolve, reject) {
+    var mimeType = videoFile.type || 'video/mp4';
+    var totalSize = videoFile.size;
+    var chunkSize = 12 * 1024 * 1024; // 12 MB (multiple of 256 KB required by Drive v3)
+
+    google.script.run
+      .withSuccessHandler(function(sessRes) {
+        if (!sessRes || !sessRes.success || !sessRes.sessions || !sessRes.sessions[0] || !sessRes.sessions[0].uploadUrl) {
+          handleSalesAuthGuard(sessRes);
+          reject(new Error((sessRes && sessRes.error) || 'Could not start resumable Drive video session.'));
+          return;
+        }
+        var uploadUrl = sessRes.sessions[0].uploadUrl;
+        var offset = 0;
+
+        function sendNextChunk(attempt) {
+          var end = Math.min(offset + chunkSize, totalSize);
+          var blobSlice = videoFile.slice(offset, end);
+          var xhr = new XMLHttpRequest();
+          xhr.open('PUT', uploadUrl, true);
+          xhr.setRequestHeader('Content-Type', mimeType);
+          xhr.setRequestHeader('Content-Range', 'bytes ' + offset + '-' + (end - 1) + '/' + totalSize);
+          xhr.timeout = 90000;
+
+          xhr.upload.onprogress = function(evt) {
+            if (evt.lengthComputable && typeof onProgressPct === 'function') {
+              var pct = Math.min(98, Math.round(((offset + evt.loaded) / totalSize) * 100));
+              onProgressPct(pct);
+            }
+          };
+
+          xhr.onload = function() {
+            if (xhr.status === 308) {
+              var rangeHdr = xhr.getResponseHeader('Range');
+              if (rangeHdr) {
+                var m = rangeHdr.match(/bytes=0-(\d+)/);
+                offset = m ? (Number(m[1]) + 1) : end;
+              } else {
+                offset = end;
+              }
+              sendNextChunk(1);
+            } else if (xhr.status >= 200 && xhr.status < 300) {
+              var driveId = '';
+              try {
+                var parsed = JSON.parse(xhr.responseText || '{}');
+                driveId = parsed.id || '';
+              } catch (e) {}
+              if (!driveId) {
+                reject(new Error('Drive upload finished without a file ID.'));
+                return;
+              }
+              if (typeof onProgressPct === 'function') onProgressPct(99);
+              google.script.run
+                .withSuccessHandler(function(finRes) {
+                  if (finRes && finRes.success && finRes.viewUrl) {
+                    if (typeof onProgressPct === 'function') onProgressPct(100);
+                    resolve(finRes);
+                  } else {
+                    handleSalesAuthGuard(finRes);
+                    reject(new Error((finRes && finRes.error) || 'Failed to finalize video permissions.'));
+                  }
+                })
+                .withFailureHandler(function(err) {
+                  handleSalesAuthGuard(err);
+                  reject(new Error(err && err.message ? err.message : String(err)));
+                })
+                .finalizeResumableMediaFile(driveId, getSalesSessionToken());
+            } else if ((xhr.status === 408 || xhr.status === 429 || xhr.status >= 500) && attempt < 3) {
+              setTimeout(function() { sendNextChunk(attempt + 1); }, 1500 * attempt);
+            } else {
+              reject(new Error('Drive video upload failed (HTTP ' + xhr.status + ').'));
+            }
+          };
+
+          xhr.onerror = xhr.ontimeout = function() {
+            if (attempt < 3) {
+              setTimeout(function() { sendNextChunk(attempt + 1); }, 1500 * attempt);
+            } else {
+              reject(new Error('Network interruption while uploading 360° video.'));
+            }
+          };
+
+          xhr.send(blobSlice);
+        }
+
+        sendNextChunk(1);
+      })
+      .withFailureHandler(function(err) {
+        handleSalesAuthGuard(err);
+        reject(new Error(err && err.message ? err.message : String(err)));
+      })
+      .createResumableUploadSessions(
+        leadCode,
+        'video_360',
+        [{ key: 'video_360', fileName: videoFile.name, mimeType: mimeType, sizeBytes: totalSize, customerName: customerName }],
+        window.location.origin,
+        getSalesSessionToken()
+      );
+  });
+}
+
+function runParallelUploadPool(jobs, concurrency, onJobDone) {
+  return new Promise(function(resolve) {
+    var total = jobs.length;
+    if (total === 0) { resolve([]); return; }
+    var results = new Array(total);
+    var nextIdx = 0;
+    var finishedCount = 0;
+
+    function launchNext() {
+      if (nextIdx >= total) return;
+      var currentIdx = nextIdx++;
+      jobs[currentIdx]()
+        .then(function(val) { results[currentIdx] = { ok: true, value: val }; })
+        .catch(function(err) { results[currentIdx] = { ok: false, error: err }; })
+        .then(function() {
+          finishedCount++;
+          if (typeof onJobDone === 'function') onJobDone(finishedCount, total);
+          if (finishedCount >= total) resolve(results);
+          else launchNext();
+        });
+    }
+
+    var workers = Math.min(concurrency || 3, total);
+    for (var w = 0; w < workers; w++) launchNext();
+  });
+}
+
+function handleSurveySubmit() {
+  var leadId = document.getElementById('surveyLeadId').value;
+  var leadCode = document.getElementById('surveyLeadCode').value;
+  var customerName = document.getElementById('surveyCustomerName').value;
+  var existingSurveyId = document.getElementById('surveySurveyId').value;
+  var recommendedKw = String(document.getElementById('surveyRecommendedKw').value || '').trim();
+
+  if (!recommendedKw) {
+    showSalesToast('Please enter Recommended kW.', true);
+    return;
+  }
+
+  var panelBrand = resolveSurveyDropdownOrCustom('surveyPanelBrandSelect', 'surveyPanelBrandCustom');
+  var inverterBrand = resolveSurveyDropdownOrCustom('surveyInverterBrandSelect', 'surveyInverterBrandCustom');
+  var inverterPhase = resolveSurveyDropdownOrCustom('surveyInverterPhaseSelect', 'surveyInverterPhaseCustom');
+  var structureType = document.getElementById('surveyStructureType').value;
+  var structureHeight = resolveSurveyDropdownOrCustom('surveyStructureHeightSelect', 'surveyStructureHeightCustom');
+  var buildingHeight = resolveSurveyDropdownOrCustom('surveyBuildingHeightSelect', 'surveyBuildingHeightCustom');
+
+  var dcCableMeters = String(document.getElementById('surveyDcCableMeters').value || '').trim();
+  var acCableMeters = String(document.getElementById('surveyAcCableMeters').value || '').trim();
+  var earthingCableMeters = String(document.getElementById('surveyEarthingCableMeters').value || '').trim();
+
+  if (!panelBrand || !inverterBrand || !structureHeight || !buildingHeight) {
+    showSalesToast('Please fill Panel Brand, Inverter Brand, Structure Height, and Building Height.', true);
+    return;
+  }
+
+  var existingSurvey = (salesState.data.surveysByLead || {})[leadId] || {};
+  var cablesSummary = buildSplitCablesSummaryLocal(dcCableMeters, acCableMeters, earthingCableMeters, existingSurvey.cables_required);
+
+  var selfieFile = document.getElementById('surveySelfieFile').files[0] || null;
+  var video360File = document.getElementById('surveyVideo360File').files[0] || null;
+  var invFile = document.getElementById('surveyInverterPhotoFile').files[0] || null;
+  var earthFile = document.getElementById('surveyEarthingPhotoFile').files[0] || null;
+  var dimFile = document.getElementById('surveyDimensionsPhotoFile').files[0] || null;
+  var otherInput = document.getElementById('surveyOtherPhotosFiles');
+  var otherFiles = otherInput.files ? Array.prototype.slice.call(otherInput.files, 0, 2) : [];
+
+  if (!selfieFile && !existingSurvey.selfie_url) {
+    showSalesToast('Customer Selfie is required before submitting the site visit.', true);
+    return;
+  }
+
+  if (video360File && video360File.size > 150 * 1024 * 1024) {
+    showSalesToast('360° site video exceeds 150 MB limit. Please trim slightly.', true);
+    return;
+  }
+
+  var wantQuote = document.getElementById('chkDispatchQuotation').checked;
+  var wantDesign = document.getElementById('chkDispatchDesign').checked;
+  var taskTypes = [];
+  if (wantQuote) taskTypes.push('Quotation');
+  if (wantDesign) taskTypes.push('Design');
+
+  var nfDate = document.getElementById('surveyNextFollowupDate').value;
+  var nfTime = resolveSalesTimeField('surveyNextFollowupTime', 'surveyNextFollowupTimeCustom');
+  var nextFollowupAt = nfDate ? (nfDate + (nfTime ? ' ' + nfTime : '')) : '';
+
+  var surveyPayload = {
+    lead_id: leadId,
+    survey_id: existingSurveyId,
+    gps_coordinates: document.getElementById('surveyGpsCoords').value.trim(),
+    maps_location_url: document.getElementById('surveyMapsUrl').value.trim(),
+    roof_structure: document.getElementById('surveyRoofStructure').value,
+    system_type: document.getElementById('surveySystemType').value,
+    connection_phase: document.getElementById('surveyConnectionPhase').value,
+    recommended_kw: recommendedKw,
+    panel_brand: panelBrand,
+    inverter_brand: inverterBrand,
+    inverter_phase: inverterPhase,
+    structure_type: structureType,
+    structure_height: structureHeight,
+    building_height: buildingHeight,
+    dc_cable_meters: dcCableMeters,
+    ac_cable_meters: acCableMeters,
+    earthing_cable_meters: earthingCableMeters,
+    cables_required: cablesSummary,
+    selfie_url: existingSurvey.selfie_url || '',
+    inverter_photo_url: existingSurvey.inverter_photo_url || '',
+    earthing_photo_url: existingSurvey.earthing_photo_url || '',
+    dimensions_photo_url: existingSurvey.dimensions_photo_url || '',
+    other_photos: Array.isArray(existingSurvey.other_photos) ? existingSurvey.other_photos.slice() : [],
+    video_url: existingSurvey.video_url || '',
+    notes: document.getElementById('surveyNotes').value.trim(),
+    request_quotation: wantQuote,
+    request_design: wantDesign,
+    dispatch_tasks: taskTypes,
+    next_followup_at: nextFollowupAt
+  };
+
+  setBtnLoading('surveySubmitBtn', true, 'Submit Site Visit', 'Saving Survey...');
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      setBtnLoading('surveySubmitBtn', false, 'Submit Site Visit', 'Saving Survey...');
+      if (!res || !res.success) {
+        if (handleSalesAuthGuard(res)) return;
+        showSalesToast((res && res.error) || 'Failed to save site visit.', true);
+        return;
+      }
+
+      salesState.expandedLeadIds[leadId] = true;
+      applySalesDeltaMutation(res);
+      closeSalesModal('surveyModal');
+
+      var savedSurveyId = res.survey && res.survey.id;
+      var hasMediaToUpload = Boolean(selfieFile || video360File || invFile || earthFile || dimFile || otherFiles.length > 0);
+      var phase1Toast = 'Site visit saved & forwarded!';
+      if (wantQuote && wantDesign) phase1Toast = 'Saved & dispatched to Quotation + 3D Design Desks!';
+      else if (wantQuote) phase1Toast = 'Saved & dispatched to Quotation Desk!';
+      else if (wantDesign) phase1Toast = 'Saved & dispatched to 3D Design Desk!';
+
+      if (!hasMediaToUpload || !savedSurveyId) {
+        showSalesToast(phase1Toast);
+        return;
+      }
+
+      showSalesToast(phase1Toast + ' Uploading media in background...');
+
+      var mediaPatch = {};
+      var uploadedOtherPhotos = [];
+      var jobs = [];
+
+      if (selfieFile) {
+        jobs.push(function() {
+          return compressImageToBase64(selfieFile, 1280, 0.80).then(function(obj) {
+            return uploadSingleMediaAtomic(leadCode, customerName, 'selfie', obj).then(function(up) { mediaPatch.selfie_url = up.viewUrl; });
+          });
+        });
+      }
+      if (invFile) {
+        jobs.push(function() {
+          return compressImageToBase64(invFile, 1280, 0.80).then(function(obj) {
+            return uploadSingleMediaAtomic(leadCode, customerName, 'inverter_photo', obj).then(function(up) { mediaPatch.inverter_photo_url = up.viewUrl; });
+          });
+        });
+      }
+      if (earthFile) {
+        jobs.push(function() {
+          return compressImageToBase64(earthFile, 1280, 0.80).then(function(obj) {
+            return uploadSingleMediaAtomic(leadCode, customerName, 'earthing_photo', obj).then(function(up) { mediaPatch.earthing_photo_url = up.viewUrl; });
+          });
+        });
+      }
+      if (dimFile) {
+        jobs.push(function() {
+          return compressImageToBase64(dimFile, 1280, 0.80).then(function(obj) {
+            return uploadSingleMediaAtomic(leadCode, customerName, 'dimensions_photo', obj).then(function(up) { mediaPatch.dimensions_photo_url = up.viewUrl; });
+          });
+        });
+      }
+      if (otherFiles.length > 0) {
+        otherFiles.forEach(function(oFile) {
+          jobs.push(function() {
+            return compressImageToBase64(oFile, 1280, 0.80).then(function(obj) {
+              return uploadSingleMediaAtomic(leadCode, customerName, 'other_photo', obj).then(function(up) { uploadedOtherPhotos.push(up.viewUrl); });
+            });
+          });
+        });
+      }
+      if (video360File) {
+        jobs.push(function() {
+          return uploadVideoResumableToDrive(leadCode, customerName, video360File, function(pct) {
+            setBackgroundUploadPill(true, 'Uploading 360° video (' + pct + '%)...');
+          }).then(function(up) {
+            mediaPatch.video_url = up.viewUrl;
+          });
+        });
+      }
+
+      salesState.isUploadingSurvey = true;
+      window.__KYPAS_UPLOADING__ = true;
+      setBackgroundUploadPill(true, 'Uploading Drive media (0/' + jobs.length + ')...');
+
+      runParallelUploadPool(jobs, 3, function(doneCount, totalCount) {
+        setBackgroundUploadPill(true, 'Uploading Drive media (' + doneCount + '/' + totalCount + ')...');
+      }).then(function(poolResults) {
+        if (uploadedOtherPhotos.length > 0) {
+          mediaPatch.other_photos = uploadedOtherPhotos;
+        }
+        var failedCount = poolResults.filter(function(r) { return !r || !r.ok; }).length;
+        if (Object.keys(mediaPatch).length === 0) {
+          salesState.isUploadingSurvey = false;
+          window.__KYPAS_UPLOADING__ = false;
+          setBackgroundUploadPill(false);
+          flushQueuedSalesSync();
+          showSalesToast('Survey details were saved, but media uploads failed. Tap Update Survey to retry media.', true);
+          return;
+        }
+        setBackgroundUploadPill(true, 'Attaching Drive links to survey...');
+
+        google.script.run
+          .withSuccessHandler(function(patchRes) {
+            salesState.isUploadingSurvey = false;
+            window.__KYPAS_UPLOADING__ = false;
+            setBackgroundUploadPill(false);
+
+            if (!patchRes || !patchRes.success) {
+              if (handleSalesAuthGuard(patchRes)) return;
+              flushQueuedSalesSync();
+              showSalesToast((patchRes && patchRes.error) || 'Could not attach media links to survey.', true);
+              return;
+            }
+            applySalesDeltaMutation(patchRes);
+            flushQueuedSalesSync();
+
+            if (failedCount > 0) showSalesToast('Survey saved, but ' + failedCount + ' media file(s) failed to upload.', true);
+            else showSalesToast('All site media & 360° video uploaded to Drive!');
+          })
+          .withFailureHandler(function(err) {
+            salesState.isUploadingSurvey = false;
+            window.__KYPAS_UPLOADING__ = false;
+            setBackgroundUploadPill(false);
+            if (handleSalesAuthGuard(err)) return;
+            flushQueuedSalesSync();
+            showSalesToast('Media link attach error: ' + (err && err.message ? err.message : String(err)), true);
+          })
+          .attachSalesSurveyMedia(savedSurveyId, leadId, mediaPatch, salesState.currentUser.id, getSalesSessionToken());
+      });
+    })
+    .withFailureHandler(function(err) {
+      setBtnLoading('surveySubmitBtn', false, 'Submit Site Visit', 'Saving Survey...');
+      if (handleSalesAuthGuard(err)) return;
+      showSalesToast(err && err.message ? err.message : String(err), true);
+    })
+    .submitSalesSiteSurvey(surveyPayload, salesState.currentUser.id, getSalesSessionToken());
+}
+
+/* --------------------------------------------------------------------------
+ * 2. UPDATE / CLOSE MODAL (DEAL VALUE, ADVANCE AMOUNT & PAYMENT MODE)
+ * -------------------------------------------------------------------------- */
+function handleDealStageChange() {
+  var stage = document.getElementById('dealLeadStatus').value;
+  var labelEl = document.getElementById('dealDealValueLabel');
+  var wrapEl = document.getElementById('dealValueWrap');
+  var advBox = document.getElementById('dealAdvanceCaptureBox');
+  var isWon = (stage === 'Won');
+
+  if (advBox) {
+    advBox.style.display = isWon ? 'block' : 'none';
+  }
+  if (!labelEl) return;
+
+  if (isWon) {
+    labelEl.textContent = 'Deal Value (₹) — Closed-Won Final Amount *';
+    if (wrapEl) wrapEl.style.borderColor = '#16A34A';
+  } else if (stage === 'Negotiation') {
+    labelEl.textContent = 'Deal Value (₹) — Quoted / Negotiation Amount';
+    if (wrapEl) wrapEl.style.borderColor = '#86EFAC';
+  } else {
+    labelEl.textContent = 'Deal Value (₹) — Closed-Won / Quoted Amount';
+    if (wrapEl) wrapEl.style.borderColor = '#86EFAC';
+  }
+}
+
+function openDealLoanModal(leadId) {
+  var lead = findLeadById(leadId);
+  if (!lead) return;
+  document.getElementById('dealLeadId').value = lead.id;
+  document.getElementById('dealLoanLeadMeta').textContent =
+    lead.lead_code + ' • ' + (lead.mobile_number || '');
+  document.getElementById('dealLoanCustTitle').textContent = lead.customer_name || 'Customer';
+
+  document.getElementById('dealOutcome').value = 'Quotation Shared & Discussed';
+  document.getElementById('dealLeadStatus').value = lead.lead_status || 'Follow-up';
+  document.getElementById('dealDealValueInr').value = lead.deal_value_inr || '';
+  document.getElementById('dealAdvanceAmountInr').value = lead.advance_amount_inr || '';
+  document.getElementById('dealAdvancePaymentMode').value = lead.advance_payment_mode || 'UPI';
+
+  var isLoan = String(lead.payment_method || '').toLowerCase() === 'loan';
+  document.getElementById('dealPaymentMethod').value = isLoan ? 'Loan' : 'Self-Funded';
+  document.getElementById('dealLoanStatus').value = isLoan
+    ? (lead.loan_status || 'KYC & Electricity Bill Collected')
+    : 'Not Applicable (Self-Funded)';
+
+  var fDate = '';
+  var fTime = '11:00';
+  if (lead.next_followup_at) {
+    var parts = String(lead.next_followup_at).trim().split(/\s+/);
+    if (parts[0] && /^\d{4}-\d{2}-\d{2}$/.test(parts[0])) fDate = parts[0];
+    if (parts[1] && /^\d{2}:\d{2}/.test(parts[1])) fTime = parts[1].substring(0, 5);
+  }
+  document.getElementById('dealFollowupDate').value = fDate;
+  setSalesTimeField('dealFollowupTime', 'dealFollowupTimeCustom', fTime);
+  document.getElementById('dealRemarks').value = '';
+  toggleLoanStageField();
+  handleDealStageChange();
+  openSalesModal('dealLoanModal');
+}
+
+function toggleLoanStageField() {
+  var method = document.getElementById('dealPaymentMethod').value;
+  var loanSel = document.getElementById('dealLoanStatus');
+  if (method === 'Self-Funded') {
+    loanSel.value = 'Not Applicable (Self-Funded)';
+  } else if (loanSel.value === 'Not Applicable (Self-Funded)') {
+    loanSel.value = 'KYC & Electricity Bill Collected';
+  }
+}
+
+function handleDealLoanSubmit() {
+  var leadId = document.getElementById('dealLeadId').value;
+  var outcome = document.getElementById('dealOutcome').value;
+  var selectedStage = document.getElementById('dealLeadStatus').value;
+  var dealValueRaw = String(document.getElementById('dealDealValueInr').value || '').trim();
+  var advAmountRaw = String(document.getElementById('dealAdvanceAmountInr').value || '').trim();
+  var advMode = document.getElementById('dealAdvancePaymentMode').value;
+  var remarks = document.getElementById('dealRemarks').value.trim();
+
+  if (selectedStage === 'Won' && (!dealValueRaw || Number(dealValueRaw) <= 0)) {
+    showSalesToast('Please enter the Closed-Won Deal Value (₹) before marking Won.', true);
+    document.getElementById('dealDealValueInr').focus();
+    return;
+  }
+
+  var fDate = document.getElementById('dealFollowupDate').value;
+  var fTime = resolveSalesTimeField('dealFollowupTime', 'dealFollowupTimeCustom');
+  var nextFollowupAt = fDate ? (fDate + (fTime ? ' ' + fTime : '')) : '';
+
+  var payMethod = document.getElementById('dealPaymentMethod').value;
+  var payload = {
+    lead_id: leadId,
+    outcome: outcome,
+    lead_status: selectedStage,
+    deal_value_inr: dealValueRaw ? Number(dealValueRaw) : '',
+    advance_amount_inr: (selectedStage === 'Won' && advAmountRaw) ? Number(advAmountRaw) : '',
+    advance_payment_mode: (selectedStage === 'Won' && advAmountRaw) ? advMode : '',
+    payment_method: payMethod,
+    loan_status: (payMethod === 'Loan') ? document.getElementById('dealLoanStatus').value : 'Not Applicable (Self-Funded)',
+    next_followup_at: nextFollowupAt,
+    remarks: remarks ? ('[' + outcome + '] ' + remarks) : ''
+  };
+
+  setBtnLoading('dealSubmitBtn', true, 'Save Update', 'Saving...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      setBtnLoading('dealSubmitBtn', false, 'Save Update', 'Saving...');
+      if (!res || !res.success) {
+        if (handleSalesAuthGuard(res)) return;
+        showSalesToast((res && res.error) || 'Failed to save update.', true);
+        return;
+      }
+      salesState.expandedLeadIds[leadId] = true;
+      applySalesDeltaMutation(res);
+      closeSalesModal('dealLoanModal');
+
+      var toastMsg = 'Lead & follow-up updated!';
+      if (selectedStage === 'Won') {
+        toastMsg = 'Deal marked Won (' + formatInrCurrency(dealValueRaw) + ')' +
+          (advAmountRaw ? ' • Advance ' + formatInrCurrency(advAmountRaw) + ' (' + advMode + ')' : '!');
+      } else if (selectedStage === 'Quote / Design Required') {
+        toastMsg = 'Marked Quote / Design Required & forwarded to Quotation & 3D Design Desks!';
+      } else if (selectedStage === 'Quotation Required') {
+        toastMsg = 'Marked Quotation Required & forwarded to Quotation Desk!';
+      } else if (selectedStage === 'Design Required') {
+        toastMsg = 'Marked Design Required & forwarded to 3D Design Desk!';
+      } else if (selectedStage === 'Negotiation') {
+        toastMsg = 'Moved to Negotiation stage & follow-up updated!';
+      }
+      showSalesToast(toastMsg);
+    })
+    .withFailureHandler(function(err) {
+      setBtnLoading('dealSubmitBtn', false, 'Save Update', 'Saving...');
+      if (handleSalesAuthGuard(err)) return;
+      showSalesToast(err && err.message ? err.message : String(err), true);
+    })
+    .updateSalesDealAndLoan(payload, salesState.currentUser.id, getSalesSessionToken());
+}
+
+/* --------------------------------------------------------------------------
+ * 3. EDIT LEAD, ARCHIVE LEAD & + ADD FIELD LEAD
+ * -------------------------------------------------------------------------- */
+function openSalesEditModal(leadId) {
+  var lead = findLeadById(leadId);
+  if (!lead) return;
+  document.getElementById('salesEditLeadId').value = lead.id;
+  document.getElementById('salesEditLeadMeta').textContent = lead.lead_code;
+  document.getElementById('salesEditName').value = lead.customer_name || '';
+  document.getElementById('salesEditMobile').value = lead.mobile_number || '';
+  document.getElementById('salesEditLocation').value = lead.location || '';
+  document.getElementById('salesEditCapacity').value = lead.system_capacity_kw || '';
+  document.getElementById('salesEditAddress').value = lead.address || '';
+  document.getElementById('salesEditRequirements').value = lead.solar_requirements || '';
+
+  var billSel = document.getElementById('salesEditBillSelect');
+  var matched = false;
+  for (var i = 0; i < billSel.options.length; i++) {
+    if (billSel.options[i].value === lead.monthly_electricity_bill) {
+      billSel.value = lead.monthly_electricity_bill;
+      matched = true;
+      break;
+    }
+  }
+  if (!matched && lead.monthly_electricity_bill) {
+    billSel.value = 'CUSTOM';
+    document.getElementById('salesEditBillCustom').value = String(lead.monthly_electricity_bill).replace(/[^0-9]/g, '');
+  }
+  toggleCustomBillInput('salesEditBillSelect', 'salesEditBillCustom');
+  openSalesModal('salesEditModal');
+}
+
+function handleSalesEditSubmit() {
+  var leadId = document.getElementById('salesEditLeadId').value;
+  var patch = {
+    customer_name: document.getElementById('salesEditName').value.trim(),
+    mobile_number: document.getElementById('salesEditMobile').value.trim(),
+    location: document.getElementById('salesEditLocation').value.trim(),
+    system_capacity_kw: document.getElementById('salesEditCapacity').value.trim(),
+    address: document.getElementById('salesEditAddress').value.trim(),
+    monthly_electricity_bill: resolveBillValue('salesEditBillSelect', 'salesEditBillCustom'),
+    solar_requirements: document.getElementById('salesEditRequirements').value.trim()
+  };
+
+  setBtnLoading('salesEditSubmitBtn', true, 'Update Lead', 'Updating...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      setBtnLoading('salesEditSubmitBtn', false, 'Update Lead', 'Updating...');
+      if (!res || !res.success) {
+        if (handleSalesAuthGuard(res)) return;
+        showSalesToast((res && res.error) || 'Failed to update lead.', true);
+        return;
+      }
+      applySalesDeltaMutation(res);
+      closeSalesModal('salesEditModal');
+      showSalesToast('Lead details updated!');
+    })
+    .withFailureHandler(function(err) {
+      setBtnLoading('salesEditSubmitBtn', false, 'Update Lead', 'Updating...');
+      if (handleSalesAuthGuard(err)) return;
+      showSalesToast(err && err.message ? err.message : String(err), true);
+    })
+    .updateSalesLeadDetails(leadId, patch, salesState.currentUser.id, getSalesSessionToken());
+}
+
+function openSalesArchiveModal(leadId) {
+  var lead = findLeadById(leadId);
+  if (!lead) return;
+  document.getElementById('salesArchiveLeadId').value = lead.id;
+  document.getElementById('salesArchiveLeadMeta').textContent = lead.lead_code + ' • ' + lead.customer_name;
+  openSalesModal('salesArchiveModal');
+}
+
+function handleSalesArchiveSubmit() {
+  var leadId = document.getElementById('salesArchiveLeadId').value;
+  var reason = document.getElementById('salesArchiveReason').value;
+
+  setBtnLoading('salesArchiveSubmitBtn', true, 'Confirm Archive', 'Archiving...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      setBtnLoading('salesArchiveSubmitBtn', false, 'Confirm Archive', 'Archiving...');
+      if (!res || !res.success) {
+        if (handleSalesAuthGuard(res)) return;
+        showSalesToast((res && res.error) || 'Failed to archive lead.', true);
+        return;
+      }
+      delete salesState.expandedLeadIds[leadId];
+      applySalesDeltaMutation(res);
+      closeSalesModal('salesArchiveModal');
+      showSalesToast('Lead archived safely.');
+    })
+    .withFailureHandler(function(err) {
+      setBtnLoading('salesArchiveSubmitBtn', false, 'Confirm Archive', 'Archiving...');
+      if (handleSalesAuthGuard(err)) return;
+      showSalesToast(err && err.message ? err.message : String(err), true);
+    })
+    .archiveSalesLead(leadId, reason, salesState.currentUser.id, getSalesSessionToken());
+}
+
+function openAddFieldLeadModal() {
+  document.getElementById('fieldLeadName').value = '';
+  document.getElementById('fieldLeadMobile').value = '';
+  document.getElementById('fieldLeadLocation').value = '';
+  document.getElementById('fieldLeadCapacity').value = '';
+  document.getElementById('fieldLeadAddress').value = '';
+  document.getElementById('fieldLeadBillSelect').value = '₹1,500 - ₹3,000';
+  document.getElementById('fieldLeadBillCustom').value = '';
+  toggleCustomBillInput('fieldLeadBillSelect', 'fieldLeadBillCustom');
+  document.getElementById('fieldLeadVisitDate').value = salesState.data.todayIST || '';
+  setSalesTimeField('fieldLeadVisitTime', 'fieldLeadVisitTimeCustom', '');
+  document.getElementById('fieldLeadNotes').value = '';
+  openSalesModal('addFieldLeadModal');
+}
+
+function handleAddFieldLeadSubmit() {
+  var name = document.getElementById('fieldLeadName').value.trim();
+  var mobile = document.getElementById('fieldLeadMobile').value.trim();
+  var location = document.getElementById('fieldLeadLocation').value.trim();
+  if (!name || !mobile || !location) {
+    showSalesToast('Customer Name, Mobile Number, and Area are required.', true);
+    return;
+  }
+  var vDate = document.getElementById('fieldLeadVisitDate').value;
+  var vTime = resolveSalesTimeField('fieldLeadVisitTime', 'fieldLeadVisitTimeCustom');
+
+  var payload = {
+    customer_name: name,
+    mobile_number: mobile,
+    location: location,
+    system_capacity_kw: document.getElementById('fieldLeadCapacity').value.trim(),
+    address: document.getElementById('fieldLeadAddress').value.trim(),
+    monthly_electricity_bill: resolveBillValue('fieldLeadBillSelect', 'fieldLeadBillCustom'),
+    lead_source: document.getElementById('fieldLeadSource').value,
+    site_visit_at: vDate ? (vDate + (vTime ? ' ' + vTime : '')) : '',
+    solar_requirements: document.getElementById('fieldLeadNotes').value.trim()
+  };
+
+  setBtnLoading('addFieldLeadSubmitBtn', true, 'Create Field Lead', 'Creating...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      setBtnLoading('addFieldLeadSubmitBtn', false, 'Create Field Lead', 'Creating...');
+      if (!res || !res.success) {
+        if (handleSalesAuthGuard(res)) return;
+        showSalesToast((res && res.error) || 'Could not create field lead.', true);
+        return;
+      }
+      if (res.lead && res.lead.id) salesState.expandedLeadIds[res.lead.id] = true;
+      applySalesDeltaMutation(res);
+      closeSalesModal('addFieldLeadModal');
+      showSalesToast('Field lead ' + (res.lead ? res.lead.lead_code : '') + ' created!');
+    })
+    .withFailureHandler(function(err) {
+      setBtnLoading('addFieldLeadSubmitBtn', false, 'Create Field Lead', 'Creating...');
+      if (handleSalesAuthGuard(err)) return;
+      showSalesToast(err && err.message ? err.message : String(err), true);
+    })
+    .createSalesFieldLead(payload, salesState.currentUser.id, getSalesSessionToken());
+}
+</script>

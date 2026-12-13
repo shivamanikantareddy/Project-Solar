@@ -1,0 +1,112 @@
+<!-- ==========================================================================
+     KYPAS SOLAR — SHARED BRAND LOGO PARTIAL (Brand_Logo.html)
+     Zero-latency (0 ms) inline vector lockup for all 5 Portals & Print Reports
+     ========================================================================== -->
+<style>
+  .kypas-brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    user-select: none;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  .kypas-brand-svg {
+    display: block;
+    height: 38px;
+    width: auto;
+    flex-shrink: 0;
+  }
+  .kypas-brand-lockup.compact .kypas-brand-svg {
+    height: 32px;
+  }
+  .kypas-brand-wordmark {
+    fill: #38BDF8;
+  }
+  .kypas-brand-tagline {
+    fill: #4ADE80;
+  }
+  .kypas-brand-panel {
+    fill: #38BDF8;
+  }
+  .kypas-brand-stem {
+    fill: #2563EB;
+  }
+
+  /* Light-surface & @media print overrides for white paper reports */
+  .kypas-brand-lockup.on-light .kypas-brand-wordmark,
+  .kypas-brand-lockup.on-light .kypas-brand-stem,
+  .kypas-brand-lockup.on-light .kypas-brand-panel {
+    fill: #1D63B8;
+  }
+  .kypas-brand-lockup.on-light .kypas-brand-tagline {
+    fill: #15803D;
+  }
+
+  @media print {
+    .kypas-brand-wordmark,
+    .kypas-brand-stem,
+    .kypas-brand-panel {
+      fill: #1D63B8 !important;
+    }
+    .kypas-brand-tagline {
+      fill: #15803D !important;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .kypas-brand-svg {
+      height: 32px;
+    }
+  }
+</style>
+
+<span class="kypas-brand-lockup" aria-label="KYPAS Solar — Keep Your Power As Solar">
+  <svg class="kypas-brand-svg" viewBox="0 0 268 78" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+    <defs>
+      <linearGradient id="kypasGoldGrad" x1="8" y1="16" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FBBF24"/>
+        <stop offset="55%" stop-color="#F59E0B"/>
+        <stop offset="100%" stop-color="#EA580C"/>
+      </linearGradient>
+    </defs>
+
+    <!-- 3-Point Crown above K -->
+    <path d="M13 15L11 7L17.5 11.5L22 5.5L26.5 11.5L33 7L31 15H13Z" fill="url(#kypasGoldGrad)"/>
+    <circle cx="11" cy="5.5" r="1.6" fill="#FBBF24"/>
+    <circle cx="22" cy="4" r="1.8" fill="#FBBF24"/>
+    <circle cx="33" cy="5.5" r="1.6" fill="#FBBF24"/>
+
+    <!-- Stylized Blue K Vertical Stem & Lower Leg -->
+    <rect x="14" y="18" width="11" height="36" rx="2" class="kypas-brand-stem"/>
+    <path d="M27 38L37 31L54 54H41L27 38Z" class="kypas-brand-stem"/>
+
+    <!-- Sweeping Golden-Orange Arc forming K Upper Arm -->
+    <path d="M53 18C34 20 18 31 11 45C8.5 50 11 55.5 17 57.5C13 52 14.5 43.5 23 36.5C31.5 29.5 42 23 53 18Z" fill="url(#kypasGoldGrad)"/>
+
+    <!-- Stacked KYPAS SOLAR Wordmark -->
+    <text x="62" y="34" class="kypas-brand-wordmark" font-family="'Plus Jakarta Sans', 'Inter', Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="1.6">KYPAS</text>
+    <text x="62" y="54" class="kypas-brand-wordmark" font-family="'Plus Jakarta Sans', 'Inter', Arial, sans-serif" font-size="21" font-weight="800" letter-spacing="1.4">SOLAR</text>
+
+    <!-- Right Solar Panel Grid & Sun Rays Arc -->
+    <g transform="translate(174, 6)">
+      <!-- Sun Rays -->
+      <rect x="26" y="1" width="3" height="6" rx="1.5" fill="#FBBF24"/>
+      <rect x="16" y="4" width="3" height="6" rx="1.5" transform="rotate(-28 16 4)" fill="#FBBF24"/>
+      <rect x="36" y="4" width="3" height="6" rx="1.5" transform="rotate(28 36 4)" fill="#FBBF24"/>
+      <rect x="9" y="11" width="3" height="5" rx="1.5" transform="rotate(-52 9 11)" fill="#F59E0B"/>
+      <rect x="43" y="11" width="3" height="5" rx="1.5" transform="rotate(52 43 11)" fill="#F59E0B"/>
+      <!-- Orange Sun Crescent -->
+      <path d="M12 22C15 13 24 9 33 11C42 13 48 21 47 30C46 37 40 43 32 45C37 41 40 35 40 28C40 20 33 14 25 14C19 14 15 17 12 22Z" fill="url(#kypasGoldGrad)"/>
+      <!-- Tilted Solar PV Panel -->
+      <polygon points="4,25 26,21 37,31 15,36" class="kypas-brand-panel"/>
+      <line x1="11.3" y1="23.7" x2="22.3" y2="34.3" stroke="#0B1120" stroke-width="1.3"/>
+      <line x1="18.6" y1="22.3" x2="29.6" y2="32.7" stroke="#0B1120" stroke-width="1.3"/>
+      <line x1="9.5" y1="30.5" x2="31.5" y2="26" stroke="#0B1120" stroke-width="1.3"/>
+    </g>
+
+    <!-- Tagline: Keep Your Power As Solar -->
+    <text x="14" y="72" class="kypas-brand-tagline" font-family="'Plus Jakarta Sans', 'Inter', Arial, sans-serif" font-size="13.2" font-weight="800" letter-spacing="0.4">Keep Your Power As Solar</text>
+  </svg>
+</span>

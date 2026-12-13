@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Leads &amp; Performance OS — Field Sales Desk</title>
+  <?!= include('Shared_Styles'); ?>
+  <style>
+    :root {
+      --bg-page: #F3F6FA;
+      --bg-card: #FFFFFF;
+      --navy-900: #0F172A;
+      --navy-800: #1E293B;
+      --blue-600: #2563EB;
+      --blue-50: #EFF6FF;
+      --amber-700: #B45309;
+      --amber-600: #D97706;
+      --amber-50: #FFFBEB;
+      --amber-100: #FEF3C7;
+      --purple-600: #7C3AED;
+      --purple-50: #F5F3FF;
+      --emerald-600: #059669;
+      --emerald-50: #ECFDF5;
+      --red-700: #B91C1C;
+      --red-600: #DC2626;
+      --red-50: #FEF2F2;
+      --red-100: #FEE2E2;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --border-light: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .sales-app-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 16px 76px;
+    }
+
+    /* COMPACT BRANDED SINGLE-ROW TOP BAR */
+    .sales-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 12px;
+      background: #0F172A;
+      border: 1px solid #1E293B;
+      border-radius: 12px;
+      padding: 9px 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .topbar-left > :first-child { flex-shrink: 0; }
+    .topbar-brand { font-weight: 700; font-size: 14px; color: #FFFFFF; white-space: nowrap; }
+    .role-chip {
+      background: rgba(56, 189, 248, 0.16);
+      color: #93C5FD;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #4ADE80;
+      background: rgba(22, 163, 74, 0.18);
+      border: 1px solid rgba(74, 222, 128, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .sales-tasks-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #F8FAFC;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: inherit;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .sales-tasks-pill:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+    .sales-tasks-pill.has-open {
+      background: rgba(37, 99, 235, 0.32);
+      border-color: #60A5FA;
+      color: #FFFFFF;
+    }
+    .s-direct-visit-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+    }
+    .s-task-row {
+      background: #F8FAFC;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 11px 13px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .s-task-row.done {
+      opacity: 0.72;
+      background: #FFFFFF;
+    }
+
+    /* NAVY HERO BANNER WITH 2D NOTIFICATION BELL */
+    .sales-hero {
+      position: relative;
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+      color: #FFFFFF;
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+    }
+    .sales-hero h1 { margin: 0 0 4px; font-size: 20px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.02em; }
+    .sales-hero p { margin: 0; font-size: 12.5px; color: #E2E8F0; line-height: 1.4; }
+    .sales-hero-actions {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* 2D NOTIFICATION BELL & UNREAD POPOVER */
+    .notif-bell-btn {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #F8FAFC;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .notif-bell-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .notif-bell-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .notif-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #EF4444;
+      color: #FFFFFF;
+      font-size: 10.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #0F172A;
+    }
+    .notif-badge.has-unread { display: inline-flex; }
+    .notif-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 340px;
+      max-width: calc(100vw - 32px);
+      background: #FFFFFF;
+      color: var(--text-main);
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.24);
+      z-index: 9500;
+      display: none;
+      overflow: hidden;
+    }
+    .notif-popover.open { display: block; }
+    .notif-pop-head {
+      padding: 10px 14px;
+      background: #F8FAFC;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--navy-900);
+    }
+    .notif-pop-list {
+      max-height: 290px;
+      overflow-y: auto;
+    }
+    .notif-item {
+      padding: 10px 14px;
+      border-bottom: 1px solid #F1F5F9;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-item:hover { background: #F8FAFC; }
+    .notif-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+    .notif-item-title { font-size: 12.5px; font-weight: 700; color: var(--navy-900); }
+    .notif-item-sub { font-size: 11.5px; color: var(--text-muted); }
+
+    /* 4 CALM NEUTRAL KPI CARDS WITH ACTIONABLE URGENCY BADGES */
+    .sales-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .sales-kpi-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 13px 15px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .sales-kpi-card:hover {
+      border-color: #CBD5E1;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+    }
+    .sales-kpi-card.active {
+      border: 1.5px solid var(--blue-600);
+      background: #FFFFFF;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
+    }
+    .kpi-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .kpi-num {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 27px;
+      font-weight: 800;
+      color: var(--navy-900);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+    .kpi-foot {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-top: 7px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 6px;
+      align-items: center;
+      color: var(--text-muted);
+    }
+    .kpi-urg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .kpi-urg-amber { background: #FEF3C7; color: #92400E; }
+    .kpi-urg-red { background: #FEE2E2; color: #B91C1C; }
+    .kpi-urg-purple { background: #EDE9FE; color: #6D28D9; }
+    .kpi-neutral-sub { color: #64748B; font-weight: 600; }
+
+    /* SEGMENTED RECTANGULAR FILTER BAR */
+    .apple-seg-bar {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 6px;
+      background: #E2E8F0;
+      padding: 4px;
+      border-radius: 11px;
+      margin-bottom: 12px;
+    }
+    .seg-rect-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .seg-rect-btn .seg-cnt {
+      background: rgba(15, 23, 42, 0.1);
+      color: var(--navy-900);
+      font-size: 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+    .seg-rect-btn.active {
+      background: #FFFFFF;
+      color: var(--navy-900);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+    .seg-rect-btn.active .seg-cnt {
+      background: var(--blue-50);
+      color: var(--blue-600);
+    }
+    .seg-rect-btn.seg-today { color: var(--amber-700); background: rgba(255, 251, 235, 0.8); }
+    .seg-rect-btn.seg-today .seg-cnt { background: var(--amber-100); color: var(--amber-700); }
+    .seg-rect-btn.seg-today.active { background: var(--amber-50); border-color: var(--amber-600); color: var(--amber-700); }
+    .seg-rect-btn.seg-today.active .seg-cnt { background: var(--amber-600); color: #FFFFFF; }
+    .seg-rect-btn.seg-overdue { color: var(--red-700); background: rgba(254, 242, 242, 0.8); }
+    .seg-rect-btn.seg-overdue .seg-cnt { background: var(--red-100); color: var(--red-700); }
+    .seg-rect-btn.seg-overdue.active { background: var(--red-50); border-color: var(--red-600); color: var(--red-700); }
+    .seg-rect-btn.seg-overdue.active .seg-cnt { background: var(--red-600); color: #FFFFFF; }
+
+    /* SEARCH & STAGE TOOLBAR */
+    .sales-toolbar {
+      display: grid;
+      grid-template-columns: 1fr 230px;
+      gap: 10px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .s-input, .s-select, .s-textarea {
+      width: 100%;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+      color: var(--text-main);
+      background: #FFFFFF;
+      font-family: inherit;
+    }
+    .s-input:focus, .s-select:focus, .s-textarea:focus {
+      outline: none;
+      border-color: var(--blue-600);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    /* CLEAN BUTTONS, SVG ICON BUTTONS & BADGES */
+    .s-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: opacity 0.15s ease, background 0.15s ease;
+    }
+    .s-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .s-btn-primary { background: var(--blue-600); color: #FFFFFF; }
+    .s-btn-primary:hover:not(:disabled) { background: #1D4ED8; }
+    .s-btn-secondary { background: #F1F5F9; color: var(--navy-900); border: 1px solid #CBD5E1; }
+    .s-btn-secondary:hover:not(:disabled) { background: #E2E8F0; }
+    .s-btn-emerald { background: var(--emerald-600); color: #FFFFFF; }
+    .s-btn-emerald:hover:not(:disabled) { background: #047857; }
+    .s-btn-warn-outline { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+    .s-btn-warn-outline:hover:not(:disabled) { background: #FEF3C7; }
+    .s-btn-danger { background: var(--red-600); color: #FFFFFF; }
+    .s-btn-sm { padding: 8px 11px; font-size: 12.5px; }
+    .s-btn-xs { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
+    .s-icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      background: #FFFFFF;
+      color: #475569;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .s-icon-btn:hover { background: #F1F5F9; color: var(--navy-900); }
+    .s-icon-btn.danger:hover { background: var(--red-50); color: var(--red-600); border-color: #FECACA; }
+    .s-icon-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    .s-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
+    .badge-blue { background: var(--blue-50); color: var(--blue-600); }
+    .badge-amber { background: var(--amber-50); color: var(--amber-700); }
+    .badge-purple { background: var(--purple-50); color: var(--purple-600); }
+    .badge-emerald { background: var(--emerald-50); color: var(--emerald-600); }
+    .badge-red { background: var(--red-50); color: var(--red-700); }
+
+    /* SLEEK UNCLUTTERED LEAD CARDS */
+    .sales-cards-list { display: flex; flex-direction: column; gap: 10px; }
+    .s-lead-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .s-lead-card.deep-target {
+      border-color: var(--blue-600);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+    }
+    .s-lead-head {
+      padding: 13px 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .s-lead-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 6px; }
+    .s-code-pill { font-size: 11.5px; font-weight: 700; color: var(--navy-900); background: #F1F5F9; padding: 2px 7px; border-radius: 5px; font-variant-numeric: tabular-nums; }
+    .s-cust-name { margin: 0 0 4px; font-size: 15.5px; font-weight: 700; color: var(--navy-900); }
+    .s-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      align-items: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .s-meta-sep { color: #CBD5E1; }
+    .s-head-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .s-quick-bar {
+      padding: 9px 15px;
+      background: #F8FAFC;
+      border-top: 1px solid var(--border-light);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    /* SLEEK EXPANDED CARD BODY & MULTI-SHEET DELIVERABLES */
+    .s-lead-body { padding: 14px 15px; border-top: 1px solid var(--border-light); background: #FFFFFF; }
+    .s-kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .s-kv-item { background: #F8FAFC; border: 1px solid #EEF2F6; border-radius: 8px; padding: 8px 10px; }
+    .s-kv-item.full { grid-column: 1 / -1; }
+    .s-kv-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 2px; }
+    .s-kv-val { font-size: 13px; font-weight: 700; color: var(--navy-900); word-break: break-word; font-variant-numeric: tabular-nums; }
+
+    .s-inline-loan-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #F8FAFC;
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      padding: 8px 11px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .s-inline-loan-row label { font-size: 11.5px; font-weight: 700; color: var(--navy-800); text-transform: uppercase; letter-spacing: 0.3px; }
+    .s-inline-loan-select {
+      border: 1px solid #CBD5E1;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--navy-900);
+      background: #FFFFFF;
+      min-width: 220px;
+    }
+    .s-deliverable-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .s-deliverable-card:last-child { margin-bottom: 0; }
+    .s-deliverable-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .s-deliverable-info { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12.5px; }
+    .s-deliverable-files { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .s-deliverable-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .s-site-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #F0F7FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .s-site-banner-info { font-size: 12.5px; color: var(--navy-900); }
+    .s-site-banner-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+    .s-subbox { background: #F8FAFC; border: 1px solid var(--border-light); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+    .s-subbox-title { font-size: 12px; font-weight: 700; color: var(--navy-800); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.3px; }
+    .s-chip-link {
+      font-size: 12px; font-weight: 600;
+      color: var(--blue-600); background: #FFFFFF;
+      border: 1px solid #CBD5E1; border-radius: 6px;
+      padding: 5px 10px; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .s-chip-link:hover { background: var(--blue-50); border-color: var(--blue-600); }
+    .s-logs-box { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+    .s-log-item { background: #FFFFFF; border: 1px solid var(--border-light); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
+    .s-log-head { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 11px; margin-bottom: 3px; }
+
+    /* SOLID WHITE MODAL SYSTEM */
+    .s-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 9999;
+    }
+    .s-modal-backdrop.open { display: flex; }
+    .s-modal-dialog {
+      background: #FFFFFF;
+      color: var(--text-main);
+      width: 100%;
+      max-width: 680px;
+      max-height: 89dvh;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.32);
+    }
+    .s-modal-dialog.modal-sm { max-width: 440px; }
+    .s-modal-header {
+      padding: 14px 18px;
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .s-modal-eyebrow { font-size: 11.5px; font-weight: 700; color: var(--blue-600); margin-bottom: 2px; }
+    .s-modal-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--navy-900); }
+    .s-modal-body { padding: 16px 18px; overflow-y: auto; background: #FFFFFF; flex: 1; }
+    .s-modal-footer {
+      padding: 12px 18px;
+      background: #F8FAFC;
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .s-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px; }
+    .s-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .s-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .s-grid-2 .s-field, .s-grid-3 .s-field { margin-bottom: 0; }
+    .s-label { font-size: 12.5px; font-weight: 700; color: var(--navy-800); }
+    .s-helper { font-size: 11.5px; color: var(--text-muted); }
+
+    .cable-meters-card { background: #F8FAFC; border: 1px solid var(--border-light); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+    .cable-meters-title { font-size: 11.5px; font-weight: 800; color: var(--navy-800); text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 8px; }
+    .deal-value-highlight { background: #F0FDF4; border: 1.5px solid #86EFAC; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+    .advance-capture-box { background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+
+    .media-link-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+    .media-link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #F8FAFC;
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      padding: 10px 12px;
+      text-decoration: none;
+      color: var(--navy-900);
+      font-size: 13px;
+      font-weight: 600;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .media-link-card:hover { border-color: var(--blue-600); background: var(--blue-50); color: var(--blue-600); }
+    .media-link-tag { font-size: 11px; font-weight: 700; color: var(--blue-600); }
+
+    .gps-highlight-box { background: #F0F7FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+    .gps-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--blue-600); }
+    .gps-input-row { display: flex; gap: 8px; align-items: center; }
+    .media-upload-card { background: #F8FAFC; border: 1px solid var(--border-light); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
+    .route-check-card {
+      border: 1.5px solid var(--border-light);
+      background: #FFFFFF;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .route-check-card:hover { background: #F8FAFC; }
+    .route-check-card.checked { border-color: var(--purple-600); background: var(--purple-50); }
+    .route-check-card input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--purple-600); }
+    .route-card-title { font-size: 13px; font-weight: 700; color: var(--navy-900); display: block; }
+    .route-card-sub { font-size: 11.5px; color: var(--text-muted); display: block; }
+    .dispatch-preview-pill {
+      background: var(--purple-50);
+      border: 1px solid #DDD6FE;
+      color: var(--purple-600);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .s-toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 10000;
+      background: var(--navy-900);
+      color: #FFFFFF;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.25);
+    }
+    .s-toast.error { background: var(--red-600); }
+
+    @media (max-width: 720px) {
+      .sales-app-shell { padding: 10px 10px 56px; }
+      .sales-topbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 9px;
+        padding: 10px 12px;
+      }
+      .topbar-left {
+        width: 100%;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .topbar-brand { font-size: 13px; }
+      .role-chip {
+        max-width: 48%;
+        font-size: 10px;
+        padding: 3px 7px;
+      }
+      .topbar-right {
+        width: 100%;
+        justify-content: space-between;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        gap: 6px;
+      }
+      .sales-tasks-pill {
+        flex: 1 1 auto;
+        min-height: 34px;
+        font-size: 12px;
+        padding: 5px 12px;
+      }
+      .sync-pill {
+        min-height: 34px;
+        font-size: 11.5px;
+        padding: 5px 10px;
+      }
+      .topbar-right .s-btn-sm {
+        min-height: 34px;
+        padding: 6px 11px;
+      }
+      .sales-hero { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
+      .sales-hero-actions { width: 100%; justify-content: space-between; }
+      .sales-kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .apple-seg-bar { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); }
+      .sales-toolbar { grid-template-columns: 1fr; }
+      .s-grid-2, .s-grid-3, .s-kv-grid, .media-link-grid { grid-template-columns: 1fr; }
+      .s-site-banner { flex-direction: column; align-items: flex-start; }
+      .gps-input-row { flex-direction: column; align-items: stretch; }
+      .s-inline-loan-select { width: 100%; }
+      .s-modal-dialog { max-height: 92dvh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sales-app-shell">
+    <!-- COMPACT SINGLE-ROW TOP BAR WITH KYPAS LOGO -->
+    <div class="sales-topbar">
+      <div class="topbar-left">
+        <?!= include('Brand_Logo'); ?>
+        <span class="role-chip">LEADS &amp; PERFORMANCE OS • FIELD SALES</span>
+      </div>
+      <div class="topbar-right">
+        <button type="button" class="sales-tasks-pill" id="salesTasksPill" onclick="openSalesTasksModal()" title="View Manager-assigned tasks">
+          <span>Tasks (<span id="salesTasksCount">0</span>)</span>
+        </button>
+        <span class="sync-pill" id="salesSyncStatus">Live</span>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" onclick="manualSalesRefresh()">Refresh</button>
+        <button type="button" class="s-btn s-btn-primary s-btn-sm" onclick="openAddFieldLeadModal()">+ Add</button>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" id="salesSignOutBtn" onclick="if (typeof window.kypasLogout === 'function') window.kypasLogout();" title="Sign out of 12-hour session">Sign Out</button>
+      </div>
+    </div>
+
+    <!-- HERO BANNER WITH 2D NOTIFICATION BELL & POPOVER -->
+    <header class="sales-hero">
+      <div>
+        <h1 id="salesHeroGreeting">Field Sales Desk</h1>
+        <p id="salesRepHeaderMeta">Loading Sales Executive profile...</p>
+      </div>
+      <div class="sales-hero-actions">
+        <button type="button" class="notif-bell-btn" id="salesNotifBtn" aria-label="Notifications" title="Site Visit & Deliverable Alerts" onclick="toggleSalesNotifPopover(event)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span class="notif-badge" id="salesNotifBadge">0</span>
+        </button>
+
+        <div class="notif-popover" id="salesNotifPopover" onclick="event.stopPropagation()">
+          <div class="notif-pop-head">
+            <span>Actionable Alerts</span>
+            <span id="salesNotifCountLabel" style="color:var(--blue-600);">0 items</span>
+          </div>
+          <div class="notif-pop-list" id="salesNotifList">
+            <div style="padding:14px;font-size:12.5px;color:#64748B;text-align:center;">No pending alerts.</div>
+          </div>
+        </div>
+
+        <button type="button" class="s-btn s-btn-secondary" onclick="openAddFieldLeadModal()">+ Add Field Lead</button>
+      </div>
+    </header>
+
+    <!-- 4 CALM NEUTRAL KPI CARDS WITH ACTIONABLE URGENCY BADGES -->
+    <section class="sales-kpi-grid">
+      <div class="sales-kpi-card active" data-tab="owned" onclick="switchSalesTab('owned')">
+        <div class="kpi-title"><span>My Owned Leads</span><span>📋</span></div>
+        <div class="kpi-num" id="kpiOwnedCount">0</div>
+        <div class="kpi-foot" id="kpiOwnedSub">
+          <span class="kpi-urg-badge kpi-urg-amber">0 Due Today</span>
+          <span class="kpi-urg-badge kpi-urg-red">0 Overdue</span>
+        </div>
+      </div>
+
+      <div class="sales-kpi-card" data-tab="visits" onclick="switchSalesTab('visits')">
+        <div class="kpi-title"><span>Site Visits</span><span>📍</span></div>
+        <div class="kpi-num" id="kpiVisitsCount">0</div>
+        <div class="kpi-foot" id="kpiVisitsSub">
+          <span class="kpi-urg-badge kpi-urg-amber">0 Due Today</span>
+          <span class="kpi-urg-badge kpi-urg-red">0 Overdue</span>
+          <span class="kpi-neutral-sub">• 0 Done</span>
+        </div>
+      </div>
+
+      <div class="sales-kpi-card" data-tab="engineering" onclick="switchSalesTab('engineering')">
+        <div class="kpi-title"><span>Quote &amp; 3D Design</span><span>📐</span></div>
+        <div class="kpi-num" id="kpiEngineeringCount">0</div>
+        <div class="kpi-foot" id="kpiEngineeringSub">
+          <span class="kpi-neutral-sub">0 Pending</span>
+          <span class="kpi-urg-badge kpi-urg-purple">0 Ready for Review</span>
+        </div>
+      </div>
+
+      <div class="sales-kpi-card" data-tab="won_loan" onclick="switchSalesTab('won_loan')">
+        <div class="kpi-title"><span>Won &amp; Loan Track</span><span>🏆</span></div>
+        <div class="kpi-num" id="kpiWonLoanCount">0</div>
+        <div class="kpi-foot" id="kpiWonLoanSub">
+          <span class="kpi-neutral-sub">0 Won • 0 Active Loans</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. MY OWNED LEADS SEGMENTED BAR -->
+    <div class="apple-seg-bar" id="ownedFilterBar">
+      <button type="button" class="seg-rect-btn active" data-ocat="all" onclick="switchOwnedCategory('all')">
+        All Owned <span class="seg-cnt" id="cntOwnedAll">0</span>
+      </button>
+      <button type="button" class="seg-rect-btn seg-today" data-ocat="followup_today" onclick="switchOwnedCategory('followup_today')">
+        ⏰ Follow Ups Today <span class="seg-cnt" id="cntOwnedToday">0</span>
+      </button>
+      <button type="button" class="seg-rect-btn seg-overdue" data-ocat="overdue_calls" onclick="switchOwnedCategory('overdue_calls')">
+        🚨 Overdue Calls <span class="seg-cnt" id="cntOwnedOverdue">0</span>
+      </button>
+    </div>
+
+    <!-- 2. SITE VISITS SEGMENTED BAR -->
+    <div class="apple-seg-bar" id="visitsCategoryBar" style="display:none;">
+      <button type="button" class="seg-rect-btn seg-today active" data-vcat="today" onclick="switchVisitsCategory('today')">
+        ⏰ Today's <span class="seg-cnt" id="cntVisitToday">0</span>
+      </button>
+      <button type="button" class="seg-rect-btn seg-overdue" data-vcat="overdue" onclick="switchVisitsCategory('overdue')">
+        🚨 Overdue <span class="seg-cnt" id="cntVisitOverdue">0</span>
+      </button>
+      <button type="button" class="seg-rect-btn" data-vcat="upcoming" onclick="switchVisitsCategory('upcoming')">
+        📅 Upcoming <span class="seg-cnt" id="cntVisitUpcoming">0</span>
+      </button>
+      <button type="button" class="seg-rect-btn" data-vcat="completed" onclick="switchVisitsCategory('completed')">
+        ✅ Completed <span class="seg-cnt" id="cntVisitCompleted">0</span>
+      </button>
+    </div>
+
+    <!-- 3. QUOTE & DESIGN SEGMENTED BAR -->
+    <div class="apple-seg-bar" id="engCategoryBar" style="display:none;">
+      <button type="button" class="seg-rect-btn active" data-ecat="all" onclick="switchEngCategory('all')">
+        All <span class="seg-cnt" id="cntEngAll">0</span>
+      </button>
+      <button type="button" class="seg-rect-btn" data-ecat="quote_pending" onclick="switchEngCategory('quote_pending')">
+        ⏳ Quotation Pending <span class="seg-cnt" id="cntEngQuote">0</span>
+      </button>
+      <button type="button" class="seg-rect-btn" data-ecat="design_pending" onclick="switchEngCategory('design_pending')">
+        ⏳ Design Pending <span class="seg-cnt" id="cntEngDesign">0</span>
+      </button>
+      <button type="button" class="seg-rect-btn" data-ecat="ready" onclick="switchEngCategory('ready')">
+        ✅ Ready for Review <span class="seg-cnt" id="cntEngReady">0</span>
+      </button>
+    </div>
+
+    <!-- SEARCH & STAGE FILTER -->
+    <section class="sales-toolbar">
+      <input type="search" id="salesSearchInput" class="s-input" placeholder="Search customer name, phone, area, or lead code..." oninput="renderSalesLeads()" />
+      <select id="salesStatusFilter" class="s-select" onchange="renderSalesLeads()">
+        <option value="ALL">All Lead Stages</option>
+        <option value="Site Visit Scheduled">Site Visit Scheduled</option>
+        <option value="Interested">Interested</option>
+        <option value="Quotation Required">Quotation Required</option>
+        <option value="Design Required">Design Required</option>
+        <option value="Quote / Design Required">Quote / Design Required</option>
+        <option value="Follow-up">Follow-up</option>
+        <option value="Negotiation">Negotiation</option>
+        <option value="Won">Won</option>
+        <option value="Lost">Lost</option>
+      </select>
+    </section>
+
+    <!-- EXPANDABLE LEAD CARDS CONTAINER -->
+    <main id="salesLeadsContainer" class="sales-cards-list" aria-live="polite"></main>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 0: VIEW SITE DETAILS & MEDIA LINKS                               -->
+  <!-- ====================================================================== -->
+  <div class="s-modal-backdrop" id="siteDetailsModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog">
+      <div class="s-modal-header">
+        <div>
+          <div class="s-modal-eyebrow" id="siteDetailsEyebrow">KYPAS-0000 • Completed Site Survey</div>
+          <h2 class="s-modal-title" id="siteDetailsTitle">Site Details</h2>
+        </div>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" onclick="closeSalesModal('siteDetailsModal')">Close</button>
+      </div>
+      <div class="s-modal-body" id="siteDetailsBody"></div>
+      <div class="s-modal-footer">
+        <button type="button" class="s-btn s-btn-secondary" id="siteDetailsEditSurveyBtn">Update Survey</button>
+        <button type="button" class="s-btn s-btn-primary" onclick="closeSalesModal('siteDetailsModal')">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 1: LOG SITE VISIT (SPLIT CABLE METERS & INDIVIDUAL MEDIA FIELDS) -->
+  <!-- ====================================================================== -->
+  <div class="s-modal-backdrop" id="surveyModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog">
+      <div class="s-modal-header">
+        <div>
+          <div class="s-modal-eyebrow" id="surveyModalEyebrow">KYPAS-0000 • Location</div>
+          <h2 class="s-modal-title" id="surveyModalTitle">Site Visit: Customer</h2>
+        </div>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" onclick="closeSalesModal('surveyModal')">Close</button>
+      </div>
+      <div class="s-modal-body">
+        <input type="hidden" id="surveyLeadId" />
+        <input type="hidden" id="surveyLeadCode" />
+        <input type="hidden" id="surveyCustomerName" />
+        <input type="hidden" id="surveySurveyId" />
+        <input type="hidden" id="surveyGpsCoords" />
+
+        <!-- GPS PIN BOX -->
+        <div class="gps-highlight-box">
+          <div class="gps-top-row">
+            <span>Site Location Pin (Google Maps)</span>
+            <span id="gpsCaptureBadge" style="color:#64748B;font-weight:600;">Not captured</span>
+          </div>
+          <div class="gps-input-row">
+            <button type="button" class="s-btn s-btn-secondary s-btn-sm" id="captureGpsBtn" onclick="captureSiteGps()" style="background:#FFFFFF;color:#2563EB;border-color:#BFDBFE;">Capture Live GPS</button>
+            <input type="url" id="surveyMapsUrl" class="s-input" placeholder="https://maps.google.com/?q=..." />
+          </div>
+        </div>
+
+        <!-- CORE SYSTEM SPECS -->
+        <div class="s-grid-2">
+          <div class="s-field">
+            <label class="s-label" for="surveyRoofStructure">Roof Structure *</label>
+            <select id="surveyRoofStructure" class="s-select">
+              <option value="RCC Flat Roof">RCC Flat Roof</option>
+              <option value="Tin / Metal Shed">Tin / Metal Shed</option>
+              <option value="Elevated Pergola / High-Rise">Elevated Pergola / High-Rise</option>
+              <option value="Sloped Tile Roof">Sloped Tile Roof</option>
+              <option value="Ground Mounted">Ground Mounted</option>
+            </select>
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="surveySystemType">System Type *</label>
+            <select id="surveySystemType" class="s-select">
+              <option value="On-Grid">On-Grid</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="Off-Grid">Off-Grid</option>
+            </select>
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="surveyConnectionPhase">Connection Type *</label>
+            <select id="surveyConnectionPhase" class="s-select">
+              <option value="Domestic (Single Phase)">Domestic (Single Phase)</option>
+              <option value="Commercial (Three Phase)">Commercial (Three Phase)</option>
+              <option value="LT Commercial">LT Commercial</option>
+              <option value="HT Commercial / Industrial">HT Commercial / Industrial</option>
+            </select>
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="surveyRecommendedKw">Recommended kW *</label>
+            <input type="number" step="0.5" min="0.5" id="surveyRecommendedKw" class="s-input" placeholder="e.g. 5" />
+          </div>
+        </div>
+
+        <!-- EQUIPMENT & STRUCTURE SPECIFICATIONS -->
+        <div class="s-grid-2">
+          <div class="s-field">
+            <label class="s-label" for="surveyPanelBrandSelect">Panel Brand *</label>
+            <select id="surveyPanelBrandSelect" class="s-select" onchange="toggleSurveyCustomField('surveyPanelBrandSelect', 'surveyPanelBrandCustom')">
+              <option value="Waaree">Waaree</option>
+              <option value="Adani Solar">Adani Solar</option>
+              <option value="Tata Power Solar">Tata Power Solar</option>
+              <option value="Vikram Solar">Vikram Solar</option>
+              <option value="Premier Energies">Premier Energies</option>
+              <option value="RenewSys">RenewSys</option>
+              <option value="Saatvik Solar">Saatvik Solar</option>
+              <option value="Goldi Solar">Goldi Solar</option>
+              <option value="CUSTOM">Custom Brand (Type Below)...</option>
+            </select>
+            <input type="text" id="surveyPanelBrandCustom" class="s-input" style="display:none;margin-top:6px;" placeholder="Enter custom panel brand..." />
+          </div>
+
+          <div class="s-field">
+            <label class="s-label" for="surveyInverterBrandSelect">Inverter Brand *</label>
+            <select id="surveyInverterBrandSelect" class="s-select" onchange="onSurveyInverterBrandChange()">
+              <option value="Sungrow">Sungrow</option>
+              <option value="Growatt">Growatt</option>
+              <option value="Solis">Solis</option>
+              <option value="GoodWe">GoodWe</option>
+              <option value="Fronius">Fronius</option>
+              <option value="Havells">Havells</option>
+              <option value="Polycab">Polycab</option>
+              <option value="Luminous">Luminous</option>
+              <option value="Tata">Tata</option>
+              <option value="CUSTOM">Custom Brand (Type Below)...</option>
+            </select>
+            <input type="text" id="surveyInverterBrandCustom" class="s-input" style="display:none;margin-top:6px;" placeholder="Enter custom inverter brand..." />
+          </div>
+
+          <div class="s-field" id="surveyInverterPhaseWrap">
+            <label class="s-label" for="surveyInverterPhaseSelect">Select Inverter Phase *</label>
+            <select id="surveyInverterPhaseSelect" class="s-select" onchange="toggleSurveyCustomField('surveyInverterPhaseSelect', 'surveyInverterPhaseCustom')">
+              <option value="Single Phase">Single Phase</option>
+              <option value="Three Phase">Three Phase</option>
+              <option value="Single / Three Phase (Hybrid)">Single / Three Phase (Hybrid)</option>
+              <option value="CUSTOM">Custom Inverter Phase...</option>
+            </select>
+            <input type="text" id="surveyInverterPhaseCustom" class="s-input" style="display:none;margin-top:6px;" placeholder="Enter custom inverter phase..." />
+          </div>
+
+          <div class="s-field">
+            <label class="s-label" for="surveyStructureType">Structure Type *</label>
+            <select id="surveyStructureType" class="s-select" onchange="onSurveyStructureTypeChange()">
+              <option value="HDG">HDG (Hot-Dip Galvanized)</option>
+              <option value="ZAM">ZAM (Zinc-Aluminium-Magnesium)</option>
+              <option value="Aluminium Railing Structure">Aluminium Railing Structure</option>
+            </select>
+          </div>
+
+          <div class="s-field">
+            <label class="s-label" for="surveyStructureHeightSelect">Structure Height *</label>
+            <select id="surveyStructureHeightSelect" class="s-select" onchange="toggleSurveyCustomField('surveyStructureHeightSelect', 'surveyStructureHeightCustom')">
+              <option value="Standard Flush / Low-Rise (1–2 ft)">Standard Flush / Low-Rise (1–2 ft)</option>
+              <option value="Medium Elevated (3–5 ft)">Medium Elevated (3–5 ft)</option>
+              <option value="Elevated (5–7 ft)">Elevated (5–7 ft)</option>
+              <option value="Elevated Walk-Under (6–8 ft)">Elevated Walk-Under (6–8 ft)</option>
+              <option value="Elevated Walk-Under (7–9 ft)">Elevated Walk-Under (7–9 ft)</option>
+              <option value="High-Rise Pergola (8–10 ft)">High-Rise Pergola (8–10 ft)</option>
+              <option value="Super High-Rise (9–11 ft)">Super High-Rise (9–11 ft)</option>
+              <option value="CUSTOM">Custom Structure Height...</option>
+            </select>
+            <input type="text" id="surveyStructureHeightCustom" class="s-input" style="display:none;margin-top:6px;" placeholder="e.g., 7.5 ft front / 9 ft rear" />
+          </div>
+
+          <div class="s-field" style="grid-column:1 / -1;">
+            <label class="s-label" for="surveyBuildingHeightSelect">Building Height *</label>
+            <select id="surveyBuildingHeightSelect" class="s-select" onchange="toggleSurveyCustomField('surveyBuildingHeightSelect', 'surveyBuildingHeightCustom')">
+              <option value="Ground Floor (G)">Ground Floor (G)</option>
+              <option value="G+1" selected>G+1</option>
+              <option value="G+2">G+2</option>
+              <option value="G+3">G+3</option>
+              <option value="G+4">G+4</option>
+              <option value="G+5 & Above">G+5 &amp; Above</option>
+              <option value="Industrial Shed / Warehouse">Industrial Shed / Warehouse</option>
+              <option value="CUSTOM">Custom Building Height...</option>
+            </select>
+            <input type="text" id="surveyBuildingHeightCustom" class="s-input" style="display:none;margin-top:6px;" placeholder="e.g., G+2 with 12ft headroom" />
+          </div>
+        </div>
+
+        <!-- SPLIT CABLE METERS (DC, AC & EARTHING) -->
+        <div class="cable-meters-card">
+          <div class="cable-meters-title">Cables Required (Exact Meters)</div>
+          <div class="s-grid-3">
+            <div class="s-field">
+              <label class="s-label" for="surveyDcCableMeters">DC Cable (m)</label>
+              <input type="number" step="0.5" min="0" id="surveyDcCableMeters" class="s-input" placeholder="e.g. 25" />
+            </div>
+            <div class="s-field">
+              <label class="s-label" for="surveyAcCableMeters">AC Cable (m)</label>
+              <input type="number" step="0.5" min="0" id="surveyAcCableMeters" class="s-input" placeholder="e.g. 15" />
+            </div>
+            <div class="s-field">
+              <label class="s-label" for="surveyEarthingCableMeters">Earthing Cable (m)</label>
+              <input type="number" step="0.5" min="0" id="surveyEarthingCableMeters" class="s-input" placeholder="e.g. 30" />
+            </div>
+          </div>
+        </div>
+
+        <!-- CUSTOMER SELFIE & 360° SITE VIDEO -->
+        <div class="s-grid-2">
+          <div class="media-upload-card">
+            <label class="s-label" for="surveySelfieFile">Customer Selfie *</label>
+            <input type="file" id="surveySelfieFile" accept="image/*" capture="user" />
+            <span class="s-helper">Selfie with customer at site</span>
+          </div>
+          <div class="media-upload-card">
+            <label class="s-label" for="surveyVideo360File">360° Site Video (Clear HD)</label>
+            <input type="file" id="surveyVideo360File" accept="video/*" />
+            <span class="s-helper">Uploaded in full clarity (&le; 150 MB &bull; 50–60s HD) for Quotation &amp; 3D Design</span>
+          </div>
+        </div>
+
+        <!-- 4 INDIVIDUAL CATEGORIZED SITE PHOTO UPLOADS -->
+        <div style="font-size:12px;font-weight:800;color:var(--navy-800);text-transform:uppercase;letter-spacing:0.3px;margin:4px 0 8px;">
+          Site &amp; Roof Evidence Photos (Individual Slots)
+        </div>
+        <div class="s-grid-2">
+          <div class="media-upload-card">
+            <label class="s-label" for="surveyInverterPhotoFile">1. Inverter Position</label>
+            <input type="file" id="surveyInverterPhotoFile" accept="image/*" />
+            <span class="s-helper">Proposed wall / DB room location</span>
+          </div>
+          <div class="media-upload-card">
+            <label class="s-label" for="surveyEarthingPhotoFile">2. Earthing Position</label>
+            <input type="file" id="surveyEarthingPhotoFile" accept="image/*" />
+            <span class="s-helper">Pit location &amp; routing path</span>
+          </div>
+          <div class="media-upload-card">
+            <label class="s-label" for="surveyDimensionsPhotoFile">3. Site Dimensions</label>
+            <input type="file" id="surveyDimensionsPhotoFile" accept="image/*" />
+            <span class="s-helper">Roof measurement / sketch / parapet</span>
+          </div>
+          <div class="media-upload-card">
+            <label class="s-label" for="surveyOtherPhotosFiles">4. Other 2 Photos</label>
+            <input type="file" id="surveyOtherPhotosFiles" accept="image/*" multiple />
+            <span class="s-helper">Up to 2 additional roof / shadow angles</span>
+          </div>
+        </div>
+
+        <!-- 2-COL QUOTATION & DESIGN ROUTING CARDS -->
+        <div class="s-grid-2" style="margin-bottom:8px;">
+          <label class="route-check-card checked" id="cardDispatchQuotation" for="chkDispatchQuotation">
+            <input type="checkbox" id="chkDispatchQuotation" checked onchange="updateSurveyDispatchPreview()" />
+            <span>
+              <span class="route-card-title">Quotation Required</span>
+              <span class="route-card-sub">Forward directly to Quotation Desk</span>
+            </span>
+          </label>
+          <label class="route-check-card" id="cardDispatchDesign" for="chkDispatchDesign">
+            <input type="checkbox" id="chkDispatchDesign" onchange="updateSurveyDispatchPreview()" />
+            <span>
+              <span class="route-card-title">3D Design Required</span>
+              <span class="route-card-sub">Forward directly to 3D Design Desk</span>
+            </span>
+          </label>
+        </div>
+        <div class="dispatch-preview-pill" id="surveyDispatchPreview">
+          Auto Stage: Quotation Required • Forwarded to Quotation Desk
+        </div>
+
+        <!-- NEXT FOLLOW-UP DATE & TIME -->
+        <div class="s-grid-2">
+          <div class="s-field">
+            <label class="s-label" for="surveyNextFollowupDate">Next Follow-Up Date</label>
+            <input type="date" id="surveyNextFollowupDate" class="s-input" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="surveyNextFollowupTime">Next Follow-Up Time</label>
+            <select id="surveyNextFollowupTime" class="s-select" onchange="toggleSalesCustomTime('surveyNextFollowupTime', 'surveyNextFollowupTimeCustom')">
+              <option value="09:00">09:00 AM</option>
+              <option value="10:00">10:00 AM</option>
+              <option value="11:00">11:00 AM</option>
+              <option value="12:00" selected>12:00 PM</option>
+              <option value="13:00">01:00 PM</option>
+              <option value="14:00">02:00 PM</option>
+              <option value="15:00">03:00 PM</option>
+              <option value="16:00">04:00 PM</option>
+              <option value="17:00">05:00 PM</option>
+              <option value="18:00">06:00 PM</option>
+              <option value="19:00">07:00 PM</option>
+              <option value="20:00">08:00 PM</option>
+              <option value="21:00">09:00 PM</option>
+              <option value="CUSTOM">Custom Time...</option>
+            </select>
+            <input type="time" id="surveyNextFollowupTimeCustom" class="s-input" style="display:none;margin-top:6px;" />
+          </div>
+        </div>
+
+        <!-- TECHNICAL NOTES -->
+        <div class="s-field" style="margin-bottom:0;">
+          <label class="s-label" for="surveyNotes">Site Discussion &amp; Technical Notes</label>
+          <textarea id="surveyNotes" class="s-textarea" rows="3" placeholder="Shadow obstacles, parapet height, customer discussion..."></textarea>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="s-btn s-btn-secondary" onclick="closeSalesModal('surveyModal')">Cancel</button>
+        <button type="button" class="s-btn s-btn-primary" id="surveySubmitBtn" onclick="handleSurveySubmit()">Submit Site Visit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 2: UPDATE / CLOSE (CALL OUTCOME, STAGE, DEAL VALUE, ADVANCE)     -->
+  <!-- ====================================================================== -->
+  <div class="s-modal-backdrop" id="dealLoanModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog">
+      <div class="s-modal-header">
+        <div>
+          <div class="s-modal-eyebrow" id="dealLoanLeadMeta">KYPAS-0000 • 0000000000</div>
+          <h2 class="s-modal-title" id="dealLoanCustTitle">Customer Name</h2>
+        </div>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" onclick="closeSalesModal('dealLoanModal')">Close</button>
+      </div>
+      <div class="s-modal-body">
+        <input type="hidden" id="dealLeadId" />
+
+        <div class="s-field">
+          <label class="s-label" for="dealOutcome">Call / Meeting Outcome *</label>
+          <select id="dealOutcome" class="s-select">
+            <option value="Quotation Shared & Discussed">Quotation Shared &amp; Discussed</option>
+            <option value="Follow-up Call Connected">Follow-up Call Connected</option>
+            <option value="Negotiation in Progress">Negotiation in Progress</option>
+            <option value="Customer Requested Callback">Customer Requested Callback</option>
+            <option value="Not Answered / Busy">Not Answered / Busy</option>
+            <option value="Deal Won - Advance Collected">Deal Won - Advance Collected</option>
+            <option value="Deal Lost">Deal Lost</option>
+          </select>
+        </div>
+
+        <div class="s-grid-2">
+          <div class="s-field">
+            <label class="s-label" for="dealLeadStatus">Lead Stage *</label>
+            <select id="dealLeadStatus" class="s-select" onchange="handleDealStageChange()">
+              <option value="Contacted">Contacted</option>
+              <option value="Follow-up">Follow-up</option>
+              <option value="Interested">Interested</option>
+              <option value="Site Visit Scheduled">Site Visit Scheduled</option>
+              <option value="Quotation Required">Quotation Required</option>
+              <option value="Design Required">Design Required</option>
+              <option value="Quote / Design Required">Quote / Design Required</option>
+              <option value="Negotiation">Negotiation</option>
+              <option value="Won">Won</option>
+              <option value="Lost">Lost</option>
+            </select>
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="dealPaymentMethod">Payment Approach</label>
+            <select id="dealPaymentMethod" class="s-select" onchange="toggleLoanStageField()">
+              <option value="Self-Funded">Self-Funded</option>
+              <option value="Loan">Bank Loan (PM Surya Ghar / Nationalized)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- DEAL VALUE (₹) CAPTURE -->
+        <div class="deal-value-highlight" id="dealValueWrap">
+          <div class="s-field" style="margin-bottom:0;">
+            <label class="s-label" for="dealDealValueInr" id="dealDealValueLabel">Deal Value (₹) — Closed-Won / Quoted Amount</label>
+            <input type="number" step="1" min="0" id="dealDealValueInr" class="s-input" placeholder="e.g. 285000" />
+            <span class="s-helper">Enter final deal amount in ₹ (required when closing as Won)</span>
+          </div>
+        </div>
+
+        <!-- CLOSED-WON ADVANCE AMOUNT & PAYMENT MODE -->
+        <div class="advance-capture-box" id="dealAdvanceCaptureBox" style="display:none;">
+          <div class="s-grid-2">
+            <div class="s-field">
+              <label class="s-label" for="dealAdvanceAmountInr">Advance Amount Collected (₹)</label>
+              <input type="number" step="1" min="0" id="dealAdvanceAmountInr" class="s-input" placeholder="e.g. 50000" />
+            </div>
+            <div class="s-field">
+              <label class="s-label" for="dealAdvancePaymentMode">Advance Payment Mode</label>
+              <select id="dealAdvancePaymentMode" class="s-select">
+                <option value="UPI">UPI</option>
+                <option value="Bank Transfer / NEFT / RTGS">Bank Transfer / NEFT / RTGS</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-field" id="dealLoanStageGroup">
+          <label class="s-label" for="dealLoanStatus">Bank Loan Process Stage (Manual Tracking)</label>
+          <select id="dealLoanStatus" class="s-select">
+            <option value="Not Applicable (Self-Funded)">Not Applicable (Self-Funded)</option>
+            <option value="KYC & Electricity Bill Collected">KYC &amp; Electricity Bill Collected</option>
+            <option value="Jansamarth / Bank Login Done">Jansamarth / Bank Login Done</option>
+            <option value="Loan Sanctioned">Loan Sanctioned</option>
+            <option value="First Tranche Disbursed">First Tranche Disbursed</option>
+          </select>
+        </div>
+
+        <div class="s-grid-2">
+          <div class="s-field">
+            <label class="s-label" for="dealFollowupDate">Next Follow-Up Date</label>
+            <input type="date" id="dealFollowupDate" class="s-input" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="dealFollowupTime">Next Follow-Up Time</label>
+            <select id="dealFollowupTime" class="s-select" onchange="toggleSalesCustomTime('dealFollowupTime', 'dealFollowupTimeCustom')">
+              <option value="09:00">09:00 AM</option>
+              <option value="10:00">10:00 AM</option>
+              <option value="11:00" selected>11:00 AM</option>
+              <option value="12:00">12:00 PM</option>
+              <option value="13:00">01:00 PM</option>
+              <option value="14:00">02:00 PM</option>
+              <option value="15:00">03:00 PM</option>
+              <option value="16:00">04:00 PM</option>
+              <option value="17:00">05:00 PM</option>
+              <option value="18:00">06:00 PM</option>
+              <option value="19:00">07:00 PM</option>
+              <option value="20:00">08:00 PM</option>
+              <option value="21:00">09:00 PM</option>
+              <option value="CUSTOM">Custom Time...</option>
+            </select>
+            <input type="time" id="dealFollowupTimeCustom" class="s-input" style="display:none;margin-top:6px;" />
+          </div>
+        </div>
+
+        <div class="s-field" style="margin-bottom:0;">
+          <label class="s-label" for="dealRemarks">Remarks &amp; Loan / Advance Notes (Optional)</label>
+          <textarea id="dealRemarks" class="s-textarea" rows="3" placeholder="Optional: advance reference, bank name, loan officer status, customer feedback..."></textarea>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="s-btn s-btn-secondary" onclick="closeSalesModal('dealLoanModal')">Cancel</button>
+        <button type="button" class="s-btn s-btn-primary" id="dealSubmitBtn" onclick="handleDealLoanSubmit()">Save Update</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 3: EDIT LEAD DETAILS                                             -->
+  <!-- ====================================================================== -->
+  <div class="s-modal-backdrop" id="salesEditModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog">
+      <div class="s-modal-header">
+        <div>
+          <div class="s-modal-eyebrow" id="salesEditLeadMeta">KYPAS-0000</div>
+          <h2 class="s-modal-title">Edit Lead Details</h2>
+        </div>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" onclick="closeSalesModal('salesEditModal')">Close</button>
+      </div>
+      <div class="s-modal-body">
+        <input type="hidden" id="salesEditLeadId" />
+        <div class="s-grid-2">
+          <div class="s-field">
+            <label class="s-label" for="salesEditName">Customer Name *</label>
+            <input type="text" id="salesEditName" class="s-input" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="salesEditMobile">Mobile Number *</label>
+            <input type="tel" id="salesEditMobile" class="s-input" maxlength="15" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="salesEditLocation">Area / Locality *</label>
+            <input type="text" id="salesEditLocation" class="s-input" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="salesEditCapacity">System Capacity (kW — Optional)</label>
+            <input type="number" step="0.5" id="salesEditCapacity" class="s-input" placeholder="Leave blank if unknown" />
+          </div>
+        </div>
+        <div class="s-field">
+          <label class="s-label" for="salesEditAddress">Complete Site Address</label>
+          <input type="text" id="salesEditAddress" class="s-input" />
+        </div>
+        <div class="s-grid-2">
+          <div class="s-field">
+            <label class="s-label" for="salesEditBillSelect">Monthly Electricity Bill</label>
+            <select id="salesEditBillSelect" class="s-select" onchange="toggleCustomBillInput('salesEditBillSelect', 'salesEditBillCustom')">
+              <option value="₹500 - ₹1,500">₹500 - ₹1,500</option>
+              <option value="₹1,500 - ₹3,000">₹1,500 - ₹3,000</option>
+              <option value="₹3,000 - ₹5,000">₹3,000 - ₹5,000</option>
+              <option value="₹5,000 - ₹10,000">₹5,000 - ₹10,000</option>
+              <option value="Above ₹10,000">Above ₹10,000</option>
+              <option value="CUSTOM">Custom Amount (₹)</option>
+            </select>
+          </div>
+          <div class="s-field" id="salesEditBillCustomWrap" style="display:none;">
+            <label class="s-label" for="salesEditBillCustom">Custom Bill (₹)</label>
+            <input type="number" id="salesEditBillCustom" class="s-input" placeholder="e.g. 6500" />
+          </div>
+        </div>
+        <div class="s-field" style="margin-bottom:0;">
+          <label class="s-label" for="salesEditRequirements">Solar Requirements</label>
+          <textarea id="salesEditRequirements" class="s-textarea" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="s-btn s-btn-secondary" onclick="closeSalesModal('salesEditModal')">Cancel</button>
+        <button type="button" class="s-btn s-btn-primary" id="salesEditSubmitBtn" onclick="handleSalesEditSubmit()">Update Lead</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 4: ARCHIVE LEAD                                                  -->
+  <!-- ====================================================================== -->
+  <div class="s-modal-backdrop" id="salesArchiveModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog modal-sm">
+      <div class="s-modal-header">
+        <div>
+          <div class="s-modal-eyebrow" id="salesArchiveLeadMeta">KYPAS-0000</div>
+          <h2 class="s-modal-title">Archive Lead</h2>
+        </div>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" onclick="closeSalesModal('salesArchiveModal')">Close</button>
+      </div>
+      <div class="s-modal-body">
+        <input type="hidden" id="salesArchiveLeadId" />
+        <p style="margin:0 0 12px;font-size:13px;color:#475569;">Archived leads move safely to <strong>Archived_Leads</strong> with full audit history.</p>
+        <div class="s-field" style="margin-bottom:0;">
+          <label class="s-label" for="salesArchiveReason">Reason for Archiving *</label>
+          <select id="salesArchiveReason" class="s-select">
+            <option value="Duplicate Entry">Duplicate Entry</option>
+            <option value="Roof Not Feasible / Heavy Shadow">Roof Not Feasible / Heavy Shadow</option>
+            <option value="Rented Property / No Owner Approval">Rented Property / No Owner Approval</option>
+            <option value="Customer Postponed Indefinitely">Customer Postponed Indefinitely</option>
+            <option value="Invalid / Unreachable Number">Invalid / Unreachable Number</option>
+          </select>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="s-btn s-btn-secondary" onclick="closeSalesModal('salesArchiveModal')">Cancel</button>
+        <button type="button" class="s-btn s-btn-danger" id="salesArchiveSubmitBtn" onclick="handleSalesArchiveSubmit()">Confirm Archive</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 5: + ADD FIELD LEAD                                              -->
+  <!-- ====================================================================== -->
+  <div class="s-modal-backdrop" id="addFieldLeadModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog">
+      <div class="s-modal-header">
+        <div>
+          <div class="s-modal-eyebrow">NEW FIELD PROSPECT</div>
+          <h2 class="s-modal-title">Add New Field Lead</h2>
+        </div>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" onclick="closeSalesModal('addFieldLeadModal')">Close</button>
+      </div>
+      <div class="s-modal-body">
+        <div class="s-grid-2">
+          <div class="s-field">
+            <label class="s-label" for="fieldLeadName">Customer Name *</label>
+            <input type="text" id="fieldLeadName" class="s-input" placeholder="Full Name" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="fieldLeadMobile">Mobile Number *</label>
+            <input type="tel" id="fieldLeadMobile" class="s-input" placeholder="10-digit mobile" maxlength="15" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="fieldLeadLocation">Area / Locality *</label>
+            <input type="text" id="fieldLeadLocation" class="s-input" placeholder="e.g. Gachibowli, Secunderabad" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="fieldLeadCapacity">Capacity (kW — Optional)</label>
+            <input type="number" step="0.5" id="fieldLeadCapacity" class="s-input" placeholder="Leave blank if unknown" />
+          </div>
+        </div>
+        <div class="s-field">
+          <label class="s-label" for="fieldLeadAddress">Full Site Address</label>
+          <input type="text" id="fieldLeadAddress" class="s-input" placeholder="House/Plot No, Street, Landmark" />
+        </div>
+        <div class="s-grid-2">
+          <div class="s-field">
+            <label class="s-label" for="fieldLeadBillSelect">Monthly Electricity Bill *</label>
+            <select id="fieldLeadBillSelect" class="s-select" onchange="toggleCustomBillInput('fieldLeadBillSelect', 'fieldLeadBillCustom')">
+              <option value="₹500 - ₹1,500">₹500 - ₹1,500</option>
+              <option value="₹1,500 - ₹3,000" selected>₹1,500 - ₹3,000</option>
+              <option value="₹3,000 - ₹5,000">₹3,000 - ₹5,000</option>
+              <option value="₹5,000 - ₹10,000">₹5,000 - ₹10,000</option>
+              <option value="Above ₹10,000">Above ₹10,000</option>
+              <option value="CUSTOM">Custom Amount (₹)</option>
+            </select>
+          </div>
+          <div class="s-field" id="fieldLeadBillCustomWrap" style="display:none;">
+            <label class="s-label" for="fieldLeadBillCustom">Custom Bill (₹)</label>
+            <input type="number" id="fieldLeadBillCustom" class="s-input" placeholder="e.g. 8500" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="fieldLeadSource">Lead Source</label>
+            <select id="fieldLeadSource" class="s-select">
+              <option value="Field Visit / Walk-in">Field Visit / Walk-in</option>
+              <option value="Customer Referral">Customer Referral</option>
+              <option value="Society / Apartment Campaign">Society / Apartment Campaign</option>
+              <option value="Builder / Architect Partner">Builder / Architect Partner</option>
+            </select>
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="fieldLeadVisitDate">Site Visit Date</label>
+            <input type="date" id="fieldLeadVisitDate" class="s-input" />
+          </div>
+          <div class="s-field">
+            <label class="s-label" for="fieldLeadVisitTime">Site Visit Time</label>
+            <select id="fieldLeadVisitTime" class="s-select" onchange="toggleSalesCustomTime('fieldLeadVisitTime', 'fieldLeadVisitTimeCustom')">
+              <option value="">-- Select Time --</option>
+              <option value="09:00">09:00 AM</option>
+              <option value="10:00">10:00 AM</option>
+              <option value="11:00">11:00 AM</option>
+              <option value="12:00">12:00 PM</option>
+              <option value="13:00">01:00 PM</option>
+              <option value="14:00">02:00 PM</option>
+              <option value="15:00">03:00 PM</option>
+              <option value="16:00">04:00 PM</option>
+              <option value="17:00">05:00 PM</option>
+              <option value="18:00">06:00 PM</option>
+              <option value="19:00">07:00 PM</option>
+              <option value="20:00">08:00 PM</option>
+              <option value="21:00">09:00 PM</option>
+              <option value="CUSTOM">Custom Time...</option>
+            </select>
+            <input type="time" id="fieldLeadVisitTimeCustom" class="s-input" style="display:none;margin-top:6px;" />
+          </div>
+        </div>
+        <div class="s-field" style="margin-bottom:0;">
+          <label class="s-label" for="fieldLeadNotes">Initial Site / Customer Notes</label>
+          <textarea id="fieldLeadNotes" class="s-textarea" rows="2" placeholder="Roof type, urgency, subsidy inquiry..."></textarea>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="s-btn s-btn-secondary" onclick="closeSalesModal('addFieldLeadModal')">Cancel</button>
+        <button type="button" class="s-btn s-btn-primary" id="addFieldLeadSubmitBtn" onclick="handleAddFieldLeadSubmit()">Create Field Lead</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 6: MANAGER-ASSIGNED TASKS CHECKLIST                             -->
+  <!-- ====================================================================== -->
+  <div class="s-modal-backdrop" id="salesAssignedTasksModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog modal-sm">
+      <div class="s-modal-header">
+        <div>
+          <div class="s-modal-eyebrow">ASSIGNED TASKS</div>
+          <h2 class="s-modal-title">My Assigned Tasks</h2>
+        </div>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" onclick="closeSalesModal('salesAssignedTasksModal')">Close</button>
+      </div>
+      <div class="s-modal-body" id="salesAssignedTasksBody"></div>
+      <div class="s-modal-footer">
+        <button type="button" class="s-btn s-btn-primary" onclick="closeSalesModal('salesAssignedTasksModal')">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 7: REASSIGN / REQUEST REVISION ON DELIVERABLE                    -->
+  <!-- ====================================================================== -->
+  <div class="s-modal-backdrop" id="salesReassignTaskModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog modal-sm">
+      <div class="s-modal-header">
+        <div>
+          <div class="s-modal-eyebrow" id="reassignTaskEyebrow">DELIVERABLE REVISION</div>
+          <h2 class="s-modal-title" id="reassignTaskTitle">Reassign / Request Revision</h2>
+        </div>
+        <button type="button" class="s-btn s-btn-secondary s-btn-sm" onclick="closeSalesModal('salesReassignTaskModal')">Close</button>
+      </div>
+      <div class="s-modal-body">
+        <input type="hidden" id="reassignTaskId" />
+        <input type="hidden" id="reassignLeadId" />
+        <div class="s-field" style="margin-bottom:0;">
+          <label class="s-label" for="reassignRevisionRemarks">Revision Instructions *</label>
+          <textarea id="reassignRevisionRemarks" class="s-textarea" rows="4" placeholder="Describe the changes required by Quotation or 3D Design Desk..."></textarea>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="s-btn s-btn-secondary" onclick="closeSalesModal('salesReassignTaskModal')">Cancel</button>
+        <button type="button" class="s-btn s-btn-primary" id="reassignSubmitBtn" onclick="handleReassignTaskSubmit()">Send for Revision</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIM NON-BLOCKING BACKGROUND UPLOAD PILL (TWO-PHASE COMMIT) -->
+  <div class="kypas-bg-upload-pill" id="salesBgUploadPill" role="status" aria-live="polite">
+    <span class="live-dot" style="background:#38BDF8;"></span>
+    <span id="salesBgUploadText">Uploading site media in background...</span>
+  </div>
+
+  <script>window.__KYPAS_INIT__ = <?!= INIT_JSON ?> || {};</script>
+  <?!= include('JS_Sales'); ?>
+</body>
+</html>

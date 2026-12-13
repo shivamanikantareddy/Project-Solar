@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KYPAS Solar — Procurement &amp; Inventory OS</title>
+  <?!= include('Shared_Styles'); ?>
+  <style>
+    /* Procurement Portal Extensions (Paired with Shared_Styles.html) */
+    .proc-section-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .proc-section-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--navy-900);
+      letter-spacing: -0.02em;
+    }
+    .proc-section-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .proc-mini-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .proc-mini-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-light);
+      background: #FFFFFF;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .proc-mini-btn.active {
+      background: var(--navy-900);
+      color: #FFFFFF;
+      border-color: var(--navy-900);
+    }
+    .proc-split {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    .proc-num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .proc-badge-mono {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #F1F5F9;
+      border: 1px solid #CBD5E1;
+      color: var(--navy-900);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .proc-shortage-alert {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #991B1B;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .proc-po-preview-frame {
+      width: 100%;
+      height: 62vh;
+      min-height: 420px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      background: #FFFFFF;
+    }
+    .proc-line-row {
+      display: grid;
+      grid-template-columns: 2.2fr 0.9fr 0.9fr 0.8fr 0.8fr auto;
+      gap: 8px;
+      align-items: end;
+      padding: 10px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      margin-bottom: 8px;
+    }
+    .proc-totals-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .proc-total-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .proc-total-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-soft);
+    }
+    .proc-total-val {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--navy-900);
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 960px) {
+      .proc-split { grid-template-columns: 1fr; }
+      .proc-totals-box { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .btn:disabled {
+      opacity: 0.68;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+    .btn-spin {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 5px;
+      animation: procSpin 0.65s linear infinite;
+    }
+    @keyframes procSpin { to { transform: rotate(360deg); } }
+    .proc-rank-badge {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      background: #F1F5F9;
+      color: #334155;
+      border: 1px solid #CBD5E1;
+      font-variant-numeric: tabular-nums;
+    }
+    .proc-rank-badge.rank-1 {
+      background: #DCFCE7;
+      color: #166534;
+      border-color: #86EFAC;
+    }
+    .proc-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .proc-split-eq {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      align-items: stretch;
+    }
+    .proc-split-eq > .surface-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .proc-split-eq .table-wrap {
+      max-height: 500px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .proc-card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .proc-card-head h4 {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--navy-900);
+    }
+    .proc-local-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      justify-content: flex-end;
+    }
+    .proc-local-search {
+      min-height: 38px !important;
+      height: auto !important;
+      padding: 6px 28px 6px 10px !important;
+      line-height: 1.35 !important;
+      font-size: 13px !important;
+      max-width: 260px;
+      width: auto;
+      min-width: 150px;
+      box-sizing: border-box;
+    }
+    .proc-cat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+    .proc-cat-card {
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      background: #FFFFFF;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .proc-cat-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-light);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--navy-900);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .proc-actions-cell {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    .proc-actions-cell .btn,
+    .proc-actions-cell a.btn {
+      min-height: 30px;
+      padding: 0 9px;
+      font-size: 11.5px;
+    }
+
+    /* Searchable Combobox (Replaces long native <select> scrolls) */
+    .proc-native-sr {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+      pointer-events: none !important;
+    }
+    .proc-combo {
+      position: relative;
+      width: 100%;
+    }
+    .proc-combo-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .proc-combo-input {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 34px 8px 11px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+    .proc-combo-input:focus {
+      outline: none;
+      border-color: var(--blue-600);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+    .proc-combo-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 50%;
+      background: #E2E8F0;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .proc-combo.has-value .proc-combo-clear { display: inline-flex; }
+    .proc-combo-menu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      max-height: 240px;
+      overflow-y: auto;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: var(--radius-sm);
+      box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.22);
+      z-index: 120;
+      display: none;
+    }
+    .proc-combo.open .proc-combo-menu { display: block; }
+    .proc-combo-opt {
+      padding: 9px 11px;
+      font-size: 13px;
+      color: var(--text-main);
+      cursor: pointer;
+      border-bottom: 1px solid #F1F5F9;
+      line-height: 1.3;
+    }
+    .proc-combo-opt:last-child { border-bottom: none; }
+    .proc-combo-opt:hover,
+    .proc-combo-opt.highlighted { background: #EFF6FF; color: var(--blue-700); }
+    .proc-combo-opt.selected { font-weight: 700; background: #F8FAFC; }
+    .proc-combo-empty { padding: 10px 12px; font-size: 12.5px; color: var(--text-soft); }
+
+    /* Direct Vendor Contact & Lifecycle Action Chips */
+    .proc-contact-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      margin-top: 4px;
+    }
+    .proc-contact-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 26px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--navy-900);
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .proc-contact-chip:hover { background: #EFF6FF; border-color: #93C5FD; color: #1D4ED8; }
+    .proc-contact-chip.wa { background: #ECFDF5; border-color: #86EFAC; color: #166534; }
+    .proc-contact-chip.wa:hover { background: #DCFCE7; }
+    .proc-contact-chip.mail { background: #EFF6FF; border-color: #BFDBFE; color: #1D4ED8; }
+    .proc-vendor-card-strip {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      font-size: 12px;
+      color: #334155;
+    }
+    .proc-lifecycle-banner {
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #BFDBFE;
+      background: #EFF6FF;
+      color: #1E3A8A;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media (max-width: 960px) {
+      .proc-split-eq,
+      .proc-cat-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .proc-line-row { grid-template-columns: 1fr 1fr; }
+      .proc-line-row .proc-line-mat { grid-column: 1 / -1; }
+      .proc-local-search { max-width: none; }
+      .proc-po-preview-frame { height: 42vh; min-height: 240px; }
+      .proc-card-head { flex-direction: column; align-items: stretch; }
+      .proc-local-bar { justify-content: stretch; }
+      .proc-actions-cell .btn,
+      .proc-actions-cell a.btn { min-height: 34px; }
+    }
+    .proc-rfq-deck {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border: 1px solid #CBD5E1;
+      border-radius: var(--radius-sm);
+      background: #F8FAFC;
+    }
+    .proc-rfq-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .proc-rfq-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 10px;
+      max-height: 54vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .proc-rfq-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+    .proc-rfq-card:focus-within,
+    .proc-rfq-card.active-vendor {
+      border: 1.5px solid var(--blue-600);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .proc-rfq-card.quoted-lowest {
+      border-color: #22C55E;
+      background: #F0FDF4;
+    }
+    .proc-rfq-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .proc-rfq-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .proc-inline-fields {
+      display: grid;
+      grid-template-columns: 1.35fr 0.75fr 0.85fr;
+      gap: 8px;
+      align-items: end;
+    }
+    .proc-inline-fields .form-control {
+      min-height: 36px;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+    .proc-inline-fields .form-label {
+      font-size: 10.5px;
+      margin-bottom: 3px;
+    }
+    .proc-inline-more {
+      border-top: 1px dashed #CBD5E1;
+      padding-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .proc-inline-more .form-control {
+      min-height: 33px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    .proc-inline-status {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748B;
+      white-space: nowrap;
+    }
+    .proc-inline-status.saving { color: #B45309; }
+    .proc-inline-status.saved { color: #166534; }
+    .proc-inline-status.error { color: #B91C1C; }
+    .proc-filter-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .proc-filter-strip .form-select {
+      width: auto;
+      min-width: 150px;
+      max-width: 300px;
+      min-height: 38px !important;
+      height: auto !important;
+      padding: 6px 28px 6px 10px !important;
+      line-height: 1.35 !important;
+      font-size: 13px !important;
+      box-sizing: border-box;
+    }
+    .proc-same-ven-row {
+      background: #EFF6FF !important;
+    }
+    @media (max-width: 640px) {
+      .proc-rfq-list { grid-template-columns: 1fr; max-height: 58vh; }
+      .proc-inline-fields { grid-template-columns: 1fr 1fr; }
+      .proc-inline-fields > div:first-child { grid-column: 1 / -1; }
+      .proc-inline-more { grid-template-columns: 1fr; }
+      .proc-filter-strip .form-select { max-width: none; width: 100%; flex: 1 1 160px; }
+    }
+    .proc-abc-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .proc-abc-a { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
+    .proc-abc-bc { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
+    .proc-bulk-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      border-radius: var(--radius-sm);
+      background: #EFF6FF;
+      border: 1px solid #93C5FD;
+      font-size: 12.5px;
+      color: #1E3A8A;
+    }
+    .proc-restock-box {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-light);
+    }
+    .proc-chk {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--blue-600);
+      cursor: pointer;
+    }
+    .proc-loading-card {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .proc-loading-ring {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2.5px solid #CBD5E1;
+      border-top-color: var(--blue-600);
+      animation: procSpin 0.65s linear infinite;
+      flex-shrink: 0;
+    }
+    .proc-clickable-row {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .proc-clickable-row:hover {
+      background: #F8FAFC;
+    }
+    .proc-sku-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .proc-sku-stat {
+      background: #F8FAFC;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    .proc-sku-stat-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-soft);
+    }
+    .proc-sku-stat-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--navy-900);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .proc-vmap-section {
+      margin-top: 8px;
+      padding: 12px;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      background: #F8FAFC;
+    }
+    .proc-vmap-row {
+      display: grid;
+      grid-template-columns: 1.8fr 1.1fr 0.9fr 0.8fr 0.65fr auto;
+      gap: 8px;
+      align-items: end;
+      padding: 8px;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      background: #FFFFFF;
+      margin-bottom: 8px;
+    }
+    .proc-vkit-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 0.7fr 0.9fr 0.65fr auto;
+      gap: 8px;
+      align-items: end;
+      padding: 8px;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      background: #FFFFFF;
+      margin-bottom: 8px;
+    }
+    .proc-kit-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      border: 1px solid #BFDBFE;
+      border-radius: var(--radius-sm);
+      background: #EFF6FF;
+    }
+    .proc-kit-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #F1F5F9;
+      border: 1px solid #CBD5E1;
+      font-size: 11px;
+      font-weight: 600;
+      color: #1E293B;
+      margin: 2px 4px 2px 0;
+    }
+    @media (max-width: 720px) {
+      .proc-vmap-row,
+      .proc-vkit-row { grid-template-columns: 1fr 1fr; }
+      .proc-vmap-row .proc-line-mat,
+      .proc-vkit-row .proc-line-mat { grid-column: 1 / -1; }
+    }
+    @media (max-width: 640px) {
+      .proc-sku-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="procAppShell">
+    <!-- Hero Banner -->
+    <header class="hero-banner">
+      <div class="hero-brand">
+        <div class="hero-brand-top">
+          <?!= include('Brand_Logo'); ?>
+          <span class="hero-eyebrow">Procurement &amp; Inventory OS</span>
+        </div>
+        <h1 class="hero-title">BOM, Purchasing, PO &amp; Stock Control</h1>
+        <p class="hero-sub" id="procHeroSub">KYPAS Solar Power Private Limited &bull; Hyderabad (IST)</p>
+      </div>
+
+      <div class="hero-actions no-print">
+        <span class="user-chip">
+          <span class="live-dot" id="procLiveDot" title="Live sync active"></span>
+          <span id="procUserBadge">Loading...</span>
+        </span>
+        <button type="button" class="btn btn-ghost-light btn-sm" id="procBtnRefresh" onclick="ProcApp.refreshAll(true)">
+          Refresh
+        </button>
+        <button type="button" class="btn btn-ghost-light btn-sm" onclick="window.kypasLogout && window.kypasLogout()">
+          Sign Out
+        </button>
+      </div>
+    </header>
+
+    <!-- 4 Action-Oriented KPI Cards -->
+    <section class="kpi-grid" id="procKpiGrid">
+      <div class="kpi-card urgent-danger" data-kpi="projects" onclick="ProcApp.switchTab('buying', 'shortages')">
+        <div class="kpi-label"><span>Shortages &amp; BOMs</span></div>
+        <div class="kpi-value kpi-val-red" id="kpiShortageCount">0</div>
+        <div class="kpi-meta" id="kpiShortageMeta">
+          <span class="kpi-sub-red">0 Shortage SKUs</span>
+          <span class="kpi-sub-sep">&bull;</span>
+          <span class="kpi-sub-blue">0 Active BOMs</span>
+        </div>
+      </div>
+
+      <div class="kpi-card urgent-warn" data-kpi="buying" onclick="ProcApp.switchTab('buying', 'Pending Approval')">
+        <div class="kpi-label"><span>PO Approvals</span></div>
+        <div class="kpi-value kpi-val-amber" id="kpiApprovalCount">0</div>
+        <div class="kpi-meta" id="kpiApprovalMeta">
+          <span class="kpi-sub-amber">0 Pending Approval</span>
+          <span class="kpi-sub-sep">&bull;</span>
+          <span class="kpi-sub-blue">0 Drafts</span>
+        </div>
+      </div>
+
+      <div class="kpi-card urgent-info" data-kpi="receiving" onclick="ProcApp.switchTab('receiving')">
+        <div class="kpi-label"><span>Open POs &amp; GRN</span></div>
+        <div class="kpi-value kpi-val-blue" id="kpiOpenPoCount">0</div>
+        <div class="kpi-meta" id="kpiOpenPoMeta">
+          <span class="kpi-sub-blue">0 Awaiting Delivery</span>
+          <span class="kpi-sub-sep">&bull;</span>
+          <span class="kpi-sub-purple">GRN On-Demand</span>
+        </div>
+      </div>
+
+      <div class="kpi-card urgent-success" data-kpi="stock" onclick="ProcApp.switchTab('receiving', 'Low Stock')">
+        <div class="kpi-label"><span>Inventory &amp; Stock</span></div>
+        <div class="kpi-value kpi-val-green" id="kpiStockValue">&#8377;0</div>
+        <div class="kpi-meta" id="kpiStockMeta">
+          <span class="kpi-sub-green">0 Active SKUs</span>
+          <span class="kpi-sub-sep">&bull;</span>
+          <span class="kpi-sub-red">0 Low Stock</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Consolidated Tabs & Single Smart Search / Status Filter -->
+    <div class="toolbar-row no-print">
+      <nav class="subtab-bar" id="procSubtabBar" role="tablist">
+        <button type="button" class="subtab-btn active" data-tab="projects" onclick="ProcApp.switchTab('projects')">
+          Projects &amp; Dispatch <span class="subtab-count" id="tabCntProjects">0</span>
+        </button>
+        <button type="button" class="subtab-btn" data-tab="buying" onclick="ProcApp.switchTab('buying')">
+          Buying &amp; POs <span class="subtab-count" id="tabCntBuying">0</span>
+        </button>
+        <button type="button" class="subtab-btn" data-tab="receiving" onclick="ProcApp.switchTab('receiving')">
+          Receiving &amp; Stock <span class="subtab-count" id="tabCntReceiving">0</span>
+        </button>
+        <button type="button" class="subtab-btn" data-tab="catalog" onclick="ProcApp.switchTab('catalog')">
+          Materials &amp; Vendors <span class="subtab-count" id="tabCntCatalog">0</span>
+        </button>
+      </nav>
+
+      <div class="filter-controls">
+        <input type="search" id="procSearchInput" class="form-control" style="max-width:260px;"
+               placeholder="Search project, BOM, customer..." oninput="ProcApp.onFilterChange()" />
+        <select id="procStatusFilter" class="form-select" style="max-width:190px;" onchange="ProcApp.onFilterChange()">
+          <option value="">All Statuses</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Active Tab View Mount -->
+    <main id="procMainView">
+      <div class="surface-card empty-state">Loading Procurement workspace...</div>
+    </main>
+  </div>
+
+  <!-- Non-blocking Background Upload Pill & Toast -->
+  <div class="kypas-bg-upload-pill" id="procBgUploadPill">Uploading attachment to Drive...</div>
+  <div class="toast-banner" id="procToast" role="status" aria-live="polite"></div>
+
+  <!-- 1. BOM Builder & Shortage/Allocation Modal -->
+  <div class="modal-backdrop no-print" id="modalBomBuilder" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <form id="formBomBuilder" onsubmit="ProcApp.submitBomForm(event)">
+        <div class="modal-header">
+          <div>
+            <h3 id="bomModalTitle">Prepare / Edit BOM</h3>
+            <div class="proc-section-sub" id="bomModalSub">Select a Won project or surveyed lead to auto-draft or customize kit SKUs</div>
+          </div>
+          <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalBomBuilder')" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="bomEditId" />
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label" for="bomCandidateSelect">Project / Eligible Lead *</label>
+              <select id="bomCandidateSelect" class="form-select" required onchange="ProcApp.onBomCandidateChange()"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="bomCapacityKw">System Capacity (kW) &amp; Phase</label>
+              <div style="display:flex;gap:8px;">
+                <input type="number" step="0.01" min="0" id="bomCapacityKw" class="form-control" placeholder="e.g. 5" />
+                <select id="bomPhaseType" class="form-select" style="max-width:130px;">
+                  <option value="Single Phase">1-Phase</option>
+                  <option value="Three Phase">3-Phase</option>
+                </select>
+                <button type="button" class="btn btn-outline btn-sm" onclick="ProcApp.autoDraftBomFromTemplate()">Auto-Draft</button>
+              </div>
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="bomDesignNotes">Engineering / Site Notes</label>
+              <input type="text" id="bomDesignNotes" class="form-control" placeholder="Mounting type, cable run length, earthing notes..." />
+            </div>
+          </div>
+          <div class="proc-section-hdr">
+            <span class="form-label" style="font-size:13px;">BOM Material Line Items</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="ProcApp.addBomLineRow()">+ Add SKU Line</button>
+          </div>
+          <div id="bomItemsContainer"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalBomBuilder')">Cancel</button>
+          <button type="submit" class="btn btn-navy" data-action="draft">Save Draft BOM</button>
+          <button type="button" class="btn btn-primary" onclick="ProcApp.saveAndSubmitBom(this)">Save &amp; Submit to Procurement</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 1B. Instant Per-BOM Shortage & Stock Allocation Inspector Modal -->
+  <div class="modal-backdrop no-print" id="modalBomDetail" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="bomDetailTitle">BOM Shortage &amp; Stock Breakdown</h3>
+          <div class="proc-section-sub" id="bomDetailSub">Allocate available warehouse stock or raise vendor quotes for shortage SKUs</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalBomDetail')" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="bomDetailBody"></div>
+      <div class="modal-footer" id="bomDetailFooter">
+        <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalBomDetail')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Fast Inline Card-Based Vendor Quotation Modal -->
+  <div class="modal-backdrop no-print" id="modalQuoteForm" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="quoteModalTitle">Vendor Quotes &amp; Fast Rate Entry</h3>
+          <div class="proc-section-sub">Call / WhatsApp suppliers right on each card, type Rate (&#8377;) and tab to the next card — auto-saves in background</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="ProcApp.closeQuoteModalSafe()" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="quoteEditId" />
+        <input type="hidden" id="quoteFocusVendorId" />
+        <div class="form-grid" style="margin-bottom:10px;">
+          <div class="form-group">
+            <label class="form-label" for="quoteMaterialId">Material SKU *</label>
+            <select id="quoteMaterialId" class="form-select" onchange="ProcApp.onQuoteMaterialChange()"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="quoteBomId">Linked BOM (Optional)</label>
+            <select id="quoteBomId" class="form-select" onchange="ProcApp.renderQuoteRfqDeck()"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="quoteQty">Default Qty *</label>
+            <input type="number" step="0.001" min="0.001" id="quoteQty" class="form-control" value="1" oninput="ProcApp.onQuoteQtyChange()" />
+          </div>
+          <div class="form-group" style="justify-content:flex-end;">
+            <label style="font-size:12px;font-weight:700;color:#334155;display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:42px;">
+              <input type="checkbox" id="quoteShowAllVendors" class="proc-chk" onchange="ProcApp.renderQuoteRfqDeck()" />
+              Show all active vendors (not only category-mapped)
+            </label>
+          </div>
+        </div>
+        <div id="quoteVendorHint" class="proc-section-sub" style="margin-bottom:8px;"></div>
+        <datalist id="quoteBrandList"></datalist>
+        <div id="quoteRfqDeck" class="proc-rfq-deck"></div>
+      </div>
+      <div class="modal-footer">
+        <span id="quoteAutoSaveBanner" class="proc-section-sub" style="margin-right:auto;">Enter a rate and move to the next vendor card to auto-save.</span>
+        <button type="button" class="btn btn-primary" onclick="ProcApp.closeQuoteModalSafe()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Purchase Order Builder Modal -->
+  <div class="modal-backdrop no-print" id="modalPoBuilder" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <form id="formPoBuilder" onsubmit="ProcApp.submitPoDraftForm(event)">
+        <div class="modal-header">
+          <div>
+            <h3 id="poModalTitle">Create / Edit Draft Purchase Order</h3>
+            <div class="proc-section-sub" id="poModalSub">Verify tax mode (CGST+SGST vs IGST) and line rates before saving</div>
+          </div>
+          <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalPoBuilder')" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="poEditId" />
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label" for="poVendorId">Vendor *</label>
+              <select id="poVendorId" class="form-select" required onchange="ProcApp.onPoVendorChange()"></select>
+              <div id="poVendorContactStrip" class="proc-vendor-card-strip" style="display:none;"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="poProjectId">Project (or Stock Replenishment)</label>
+              <select id="poProjectId" class="form-select" onchange="ProcApp.onPoProjectChange()"></select>
+              <label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;font-weight:700;color:#1E3A8A;cursor:pointer;">
+                <input type="checkbox" id="poDirectToSite" class="proc-chk" onchange="ProcApp.onPoDirectToSiteChange()" />
+                Direct-to-Site Drop-Ship (Vendor delivers straight to customer site; GRN marks BOM Dispatched)
+              </label>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="poTaxMode">GST Tax Mode *</label>
+              <select id="poTaxMode" class="form-select" onchange="ProcApp.recalcPoTotals()">
+                <option value="CGST_SGST">Intra-State (CGST + SGST)</option>
+                <option value="IGST">Inter-State (IGST)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="poFreightInr">Freight (&#8377;) &amp; GST %</label>
+              <div style="display:flex;gap:8px;">
+                <input type="number" step="0.01" min="0" id="poFreightInr" class="form-control" value="0" oninput="ProcApp.recalcPoTotals()" />
+                <input type="number" step="0.01" min="0" max="28" id="poFreightGstPct" class="form-control" style="max-width:100px;" value="18" oninput="ProcApp.recalcPoTotals()" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="poDeliveryTimeline">Delivery Time (Clause 4)</label>
+              <input type="text" id="poDeliveryTimeline" class="form-control" value="Immediate from the date of issue of P.O." />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="poPaymentTerms">Payment Terms</label>
+              <input type="text" id="poPaymentTerms" class="form-control" value="100% Payment against Proforma Invoice at the time of material dispatch." />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="poShipToAddress">Ship To Address (Leave blank for KYPAS Chanda Nagar HQ)</label>
+              <input type="text" id="poShipToAddress" class="form-control" placeholder="Site delivery address or warehouse..." />
+            </div>
+          </div>
+          <div class="proc-kit-bar" id="poVendorKitBar">
+            <span style="font-size:12px;font-weight:700;color:#1E3A8A;white-space:nowrap;">Use Vendor Kit:</span>
+            <select id="poKitSelect" class="form-select" style="flex:1;min-width:200px;min-height:38px;padding:6px 28px 6px 10px;line-height:1.35;font-size:13px;">
+              <option value="">-- Optional: Select a Vendor Kit to expand into SKU lines --</option>
+            </select>
+            <button type="button" class="btn btn-navy btn-sm" onclick="ProcApp.applyVendorKitToPo()">Expand Kit to PO</button>
+          </div>
+          <div class="proc-section-hdr">
+            <span class="form-label" style="font-size:13px;">PO Line Items</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="ProcApp.addPoLineRow()">+ Add PO Line</button>
+          </div>
+          <div id="poLineItemsContainer"></div>
+          <div class="proc-totals-box">
+            <div class="proc-total-item"><span class="proc-total-lbl">Taxable</span><span class="proc-total-val" id="poSumTaxable">&#8377;0.00</span></div>
+            <div class="proc-total-item"><span class="proc-total-lbl">Freight</span><span class="proc-total-val" id="poSumFreight">&#8377;0.00</span></div>
+            <div class="proc-total-item"><span class="proc-total-lbl">Total GST</span><span class="proc-total-val" id="poSumTax">&#8377;0.00</span></div>
+            <div class="proc-total-item"><span class="proc-total-lbl">Grand Total</span><span class="proc-total-val" id="poSumGrand" style="color:var(--blue-700);">&#8377;0.00</span></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalPoBuilder')">Cancel</button>
+          <button type="submit" class="btn btn-navy">Save Draft PO</button>
+          <button type="button" class="btn btn-primary" onclick="ProcApp.saveAndSubmitPo()">Save &amp; Submit for Approval</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. PO Preview, PDF & Manager Approval Gate Modal -->
+  <div class="modal-backdrop no-print" id="modalPoPreview" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="poPreviewTitle">Purchase Order Preview</h3>
+          <div class="proc-section-sub" id="poPreviewMeta">Loading PO details...</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalPoPreview')" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="poLifecycleBanner" class="proc-lifecycle-banner" style="display:none;"></div>
+        <iframe id="poPreviewFrame" class="proc-po-preview-frame" title="Purchase Order Preview"></iframe>
+        <div id="poReviewBar" style="display:none;margin-top:12px;padding:12px;border:1px solid #FDE68A;background:#FFFBEB;border-radius:10px;">
+          <label class="form-label" for="poReviewRemarks">Manager Approval / Return / Rejection Remarks</label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
+            <input type="text" id="poReviewRemarks" class="form-control" style="flex:1;min-width:220px;" placeholder="Optional approval note or mandatory return/reject reason..." />
+            <button type="button" class="btn btn-success btn-sm" onclick="ProcApp.reviewActivePo('Approved', this)">Approve &amp; Generate PDF</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="ProcApp.reviewActivePo('Returned', this)">Return</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="ProcApp.reviewActivePo('Rejected', this)">Reject</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" id="poPreviewFooter"></div>
+    </div>
+  </div>
+
+  <!-- 5. GRN (Material Receipt) & Invoice Attachment Modal -->
+  <div class="modal-backdrop no-print" id="modalGrnForm" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <form id="formGrnReceipt" onsubmit="ProcApp.submitGrnForm(event)">
+        <div class="modal-header">
+          <div>
+            <h3 id="grnModalTitle">Record Material Receipt (GRN)</h3>
+            <div class="proc-section-sub" id="grnModalSub">Verify accepted vs rejected quantities against the PO</div>
+          </div>
+          <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalGrnForm')" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="grnPoId" />
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label" for="grnReceivedDate">Received Date *</label>
+              <input type="date" id="grnReceivedDate" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="grnChallanNo">DC / Challan No</label>
+              <input type="text" id="grnChallanNo" class="form-control" placeholder="Delivery challan number" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="grnInvoiceNo">Tax Invoice No</label>
+              <input type="text" id="grnInvoiceNo" class="form-control" placeholder="Vendor GST invoice no" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="grnInvoiceDate">Invoice Date</label>
+              <input type="date" id="grnInvoiceDate" class="form-control" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="grnInvoiceFile">Attach Tax Invoice / DC Scan (Warranty Record)</label>
+              <input type="file" id="grnInvoiceFile" class="form-control" accept=".pdf,image/*" />
+            </div>
+          </div>
+          <div id="grnItemsContainer"></div>
+          <div class="form-group full" style="margin-top:10px;">
+            <label class="form-label" for="grnRemarks">Inspection Remarks</label>
+            <input type="text" id="grnRemarks" class="form-control" placeholder="Condition, serial numbers, or shortage notes..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalGrnForm')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Post GRN to Inventory</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5B. Clean GRN Tax Invoice Upload / Update Modal -->
+  <div class="modal-backdrop no-print" id="modalGrnInvoice" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <form id="formGrnInvoice" onsubmit="ProcApp.submitGrnInvoiceForm(event)">
+        <div class="modal-header">
+          <div>
+            <h3 id="grnInvModalTitle">Attach / Update Tax Invoice</h3>
+            <div class="proc-section-sub" id="grnInvModalSub">Link vendor GST invoice number &amp; scan to GRN</div>
+          </div>
+          <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalGrnInvoice')" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="grnInvId" />
+          <input type="hidden" id="grnInvExistingUrl" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="grnInvNumber">Tax Invoice Number *</label>
+              <input type="text" id="grnInvNumber" class="form-control" required placeholder="e.g. INV/26-27/0412" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="grnInvDate">Invoice Date *</label>
+              <input type="date" id="grnInvDate" class="form-control" required />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="grnInvFile">Upload New Tax Invoice PDF / Image (Optional if already attached)</label>
+              <input type="file" id="grnInvFile" class="form-control" accept=".pdf,image/*" />
+              <div id="grnInvCurrentFile" class="proc-section-sub" style="margin-top:5px;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalGrnInvoice')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Tax Invoice</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. Stock Dispatch / Inventory Adjustment Modal -->
+  <div class="modal-backdrop no-print" id="modalStockAction" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <form id="formStockAction" onsubmit="ProcApp.submitStockAction(event)">
+        <div class="modal-header">
+          <h3 id="stockModalTitle">Dispatch / Adjust Stock</h3>
+          <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalStockAction')" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="stockActionMode" />
+          <div class="form-grid">
+            <div class="form-group full" id="stockProjectGroup">
+              <label class="form-label" for="stockProjectId">Target Project *</label>
+              <select id="stockProjectId" class="form-select"></select>
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="stockMaterialId">Material SKU *</label>
+              <select id="stockMaterialId" class="form-select" required></select>
+            </div>
+            <div class="form-group" id="stockDirectionGroup" style="display:none;">
+              <label class="form-label" for="stockAdjustDir">Adjustment Type *</label>
+              <select id="stockAdjustDir" class="form-select">
+                <option value="IN">Stock In (+)</option>
+                <option value="OUT">Stock Out (-)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="stockQty">Quantity *</label>
+              <input type="number" step="0.001" min="0.001" id="stockQty" class="form-control" required />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="stockRemarks">Reason / Site Dispatch Reference *</label>
+              <input type="text" id="stockRemarks" class="form-control" required placeholder="Vehicle/handover details or audit reason..." />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalStockAction')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Stock Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6B. Batch Dispatch Project Kit Modal -->
+  <div class="modal-backdrop no-print" id="modalDispatchKit" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <form id="formDispatchKit" onsubmit="ProcApp.submitDispatchKitForm(event)">
+        <div class="modal-header">
+          <div>
+            <h3 id="dkModalTitle">Dispatch Project Kit</h3>
+            <div class="proc-section-sub" id="dkModalSub">Dispatch allocated &amp; free warehouse stock in one batch and generate Site Delivery Challan</div>
+          </div>
+          <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalDispatchKit')" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="dkBomId" />
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="form-group full">
+              <label class="form-label" for="dkBomSelect">Target Project / BOM *</label>
+              <select id="dkBomSelect" class="form-select" required onchange="ProcApp.onDispatchKitProjectChange()"></select>
+              <div id="dkSitePreview" class="proc-vendor-card-strip" style="display:none;margin-top:6px;"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="dkVehicleNo">Vehicle No</label>
+              <input type="text" id="dkVehicleNo" class="form-control" placeholder="e.g. TS09UC1234" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="dkDriverName">Driver / Carrier Name</label>
+              <input type="text" id="dkDriverName" class="form-control" placeholder="Driver or transporter name" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="dkDriverMobile">Driver Mobile</label>
+              <input type="tel" id="dkDriverMobile" class="form-control" placeholder="10-digit mobile" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="dkInstallerName">Site Installer / Receiver</label>
+              <input type="text" id="dkInstallerName" class="form-control" placeholder="Lead technician or site engineer" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="dkRemarks">Dispatch Notes / Gate Pass Ref</label>
+              <input type="text" id="dkRemarks" class="form-control" placeholder="Optional trip notes, serial range, or partial-kit remarks..." />
+            </div>
+          </div>
+          <div id="dkItemsContainer"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalDispatchKit')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitDispatchKit">Confirm Dispatch &amp; Generate DC</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6C. Printable 1-Page Site Delivery Challan (DC) Modal -->
+  <div class="modal-backdrop no-print" id="modalDcPreview" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="dcPreviewTitle">Site Delivery Challan</h3>
+          <div class="proc-section-sub" id="dcPreviewMeta">1-Page A4 Dispatch Slip &amp; Site GPS Handover</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalDcPreview')" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <iframe id="dcPreviewFrame" class="proc-po-preview-frame" title="Site Delivery Challan Preview"></iframe>
+      </div>
+      <div class="modal-footer" id="dcPreviewFooter"></div>
+    </div>
+  </div>
+
+  <!-- 7. Master Data CRUD Modal (Material / Vendor / Vendor-Material Map / BOM Template) -->
+  <div class="modal-backdrop no-print" id="modalMasterForm" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <form id="formMasterEntity" onsubmit="ProcApp.submitMasterForm(event)">
+        <div class="modal-header">
+          <h3 id="masterModalTitle">Master Record</h3>
+          <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalMasterForm')" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="masterEntityType" />
+          <input type="hidden" id="masterEntityId" />
+          <div id="masterModalFields" class="form-grid"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalMasterForm')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8. Click-to-Inspect SKU Ledger Drawer Modal -->
+  <div class="modal-backdrop no-print" id="modalSkuLedger" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="skuLedgerTitle">SKU Ledger &amp; Stock History</h3>
+          <div class="proc-section-sub" id="skuLedgerSub">Loading SKU balance &amp; movement history...</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalSkuLedger')" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="skuLedgerBody">
+        <div class="proc-loading-card"><span class="proc-loading-ring"></span>Loading SKU ledger...</div>
+      </div>
+      <div class="modal-footer" id="skuLedgerFooter">
+        <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalSkuLedger')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. On-Demand Audit Logs & Price History Modal -->
+  <div class="modal-backdrop no-print" id="modalAuditHistory" role="dialog" aria-modal="true">
+    <div class="modal-panel drawer-wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="auditModalTitle">Audit Logs &amp; Purchase Price History</h3>
+          <div class="proc-section-sub">On-demand compliance log &amp; historical vendor PO rates</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="ProcApp.closeModal('modalAuditHistory')" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+          <div class="proc-mini-tabs" style="margin-bottom:0;">
+            <button type="button" class="proc-mini-btn active" id="auditTabBtnLogs" onclick="ProcApp.setAuditModalMode('audit')">Audit Logs</button>
+            <button type="button" class="proc-mini-btn" id="auditTabBtnPrices" onclick="ProcApp.setAuditModalMode('history')">Price History</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input type="search" id="auditModalSearch" class="form-control proc-local-search" placeholder="Filter logs, SKU, vendor, PO..." oninput="ProcApp.renderAuditModalBody()" />
+            <button type="button" class="btn btn-outline btn-sm" id="btnRefreshAuditModal" onclick="ProcApp.refreshAuditModal()">Refresh</button>
+          </div>
+        </div>
+        <div id="auditModalBody">
+          <div class="proc-loading-card"><span class="proc-loading-ring"></span>Loading audit &amp; price history...</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="ProcApp.closeModal('modalAuditHistory')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.__KYPAS_INIT__ = <?!= INIT_JSON ?> || {};
+  </script>
+  <?!= include('JS_Procurement'); ?>
+</body>
+</html>

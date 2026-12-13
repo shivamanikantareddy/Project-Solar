@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Leads &amp; Performance OS — Telecaller Desk</title>
+  <?!= include('Shared_Styles'); ?>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    .tc-copy-phone-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #1E40AF;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .tc-copy-phone-btn:hover {
+      background: #DBEAFE;
+      border-color: #93C5FD;
+    }
+    .tc-handed-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #065F46;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      border-radius: 999px;
+    }
+    .tc-sv-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 999px;
+    }
+    .tc-sv-pill.done {
+      color: #15803D;
+      background: #DCFCE7;
+      border: 1px solid #86EFAC;
+    }
+    .tc-sv-pill.pending {
+      color: #B45309;
+      background: #FEF3C7;
+      border: 1px solid #FDE68A;
+    }
+    .tc-sv-pill.overdue {
+      color: #B91C1C;
+      background: #FEE2E2;
+      border: 1px solid #FECACA;
+    }
+    .hero-brand-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tc-tasks-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      font-variant-numeric: tabular-nums;
+    }
+    .tc-tasks-pill:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+    .tc-tasks-pill.has-open {
+      background: rgba(37, 99, 235, 0.4);
+      border-color: #60A5FA;
+    }
+    .tc-transfer-box {
+      margin-top: 14px;
+      padding: 10px 12px;
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-radius: 10px;
+    }
+    .tc-transfer-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tc-transfer-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #0F172A;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .tc-transfer-toggle-btn:hover {
+      background: #EFF6FF;
+      border-color: #93C5FD;
+      color: #1D4ED8;
+    }
+    .tc-transfer-toggle-btn.expanded {
+      background: #EFF6FF;
+      border-color: #2563EB;
+      color: #1D4ED8;
+    }
+    .tc-transfer-hint {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #64748B;
+    }
+    .tc-transfer-panel {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #E2E8F0;
+    }
+    .tc-transfer-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 640px) {
+      .hero-banner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+      }
+      .hero-brand-top {
+        gap: 8px;
+      }
+      .hero-actions {
+        width: 100%;
+        justify-content: flex-start;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .hero-actions .user-chip,
+      .hero-actions .tc-tasks-pill,
+      .hero-actions .btn {
+        width: 100%;
+        justify-content: center;
+        min-height: 36px;
+      }
+      .tc-transfer-toggle-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .tc-transfer-toggle-btn {
+        width: 100%;
+        justify-content: center;
+      }
+      .tc-transfer-actions .btn {
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+    }
+    .tc-toolbar-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .tc-tabs-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .tc-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow-card);
+    }
+    .tc-filter-bar .tc-search-input {
+      flex: 1 1 240px;
+      min-width: 0;
+      max-width: none;
+      min-height: 40px;
+      height: 40px;
+    }
+    .tc-filter-bar .tc-filter-select {
+      flex: 0 0 205px;
+      max-width: 205px;
+      min-height: 40px;
+      height: 40px;
+    }
+    .tc-filter-bar .tc-sync-btn {
+      flex: 0 0 auto;
+      min-height: 40px;
+      height: 40px;
+      padding: 0 16px;
+      white-space: nowrap;
+    }
+    @media (max-width: 900px) {
+      .tc-filter-bar {
+        flex-wrap: wrap;
+      }
+      .tc-filter-bar .tc-search-input {
+        flex: 1 1 100%;
+      }
+      .tc-filter-bar .tc-filter-select {
+        flex: 1 1 170px;
+        max-width: none;
+      }
+    }
+    @media (max-width: 640px) {
+      .tc-filter-bar {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+        padding: 10px;
+      }
+      .tc-filter-bar .tc-search-input,
+      .tc-filter-bar .tc-filter-select,
+      .tc-filter-bar .tc-sync-btn {
+        width: 100%;
+        max-width: none;
+        min-height: 42px;
+        height: 42px;
+      }
+    }
+    .tc-task-row {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 11px 13px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .tc-task-row.done {
+      background: #F8FAFC;
+      opacity: 0.78;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Navy Hero Banner with Brand Logo -->
+    <header class="hero-banner">
+      <div class="hero-brand">
+        <div class="hero-brand-top">
+          <?!= include('Brand_Logo'); ?>
+          <span class="hero-eyebrow">LEADS &amp; PERFORMANCE OS • TELECALLER DESK</span>
+        </div>
+        <h1 class="hero-title" id="tc-hero-title">Welcome back, Telecaller</h1>
+        <p class="hero-sub" id="tc-hero-sub">Loading active territory queue...</p>
+      </div>
+      <div class="hero-actions">
+        <div class="user-chip" id="tc-user-chip"><span class="live-dot"></span><span>Live Sync</span></div>
+        <button type="button" class="tc-tasks-pill" id="tc-tasks-pill" onclick="TC.openTasksModal()" title="View Manager-assigned tasks">
+          <span>Tasks (<span id="tc-tasks-count">0</span>)</span>
+        </button>
+        <button type="button" class="btn btn-ghost-light" onclick="TC.openImportModal()">Import / Paste Leads</button>
+        <button type="button" class="btn btn-primary" onclick="TC.openAddLeadModal()">+ Add Lead</button>
+        <button type="button" class="btn btn-ghost-light" id="tc-signout-btn" onclick="if (typeof window.kypasLogout === 'function') window.kypasLogout();" title="Sign out of 12-hour session">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- 4 High-Contrast Urgency KPI Cards (Clean Semantic Colored Sub-Labels) -->
+    <section class="kpi-grid" aria-label="Telecaller KPI Summary">
+      <div class="kpi-card urgent-info active" data-kpi="assigned" onclick="TC.selectKpi('assigned')">
+        <div class="kpi-label"><span>Assigned Leads</span><span>📋</span></div>
+        <div class="kpi-value kpi-val-blue" id="kpi-assigned">0</div>
+        <div class="kpi-meta">
+          <span class="kpi-sub-blue">Active Pipeline Owned</span>
+        </div>
+      </div>
+
+      <div class="kpi-card urgent-danger" data-kpi="followups" onclick="TC.selectKpi('followups')">
+        <div class="kpi-label"><span>Follow-Ups Today</span><span>🔥</span></div>
+        <div class="kpi-value kpi-val-red" id="kpi-followups">0</div>
+        <div class="kpi-meta" id="kpi-followups-meta">
+          <span class="kpi-sub-amber">0 Due Today</span>
+          <span class="kpi-sub-sep">•</span>
+          <span class="kpi-sub-red">0 Overdue</span>
+        </div>
+      </div>
+
+      <div class="kpi-card urgent-warn" data-kpi="new_rnr" onclick="TC.selectKpi('new_rnr')">
+        <div class="kpi-label"><span>New &amp; RNR Queue</span><span>📞</span></div>
+        <div class="kpi-value kpi-val-amber" id="kpi-new-rnr">0</div>
+        <div class="kpi-meta">
+          <span class="kpi-sub-amber">Fresh &amp; Not Connected</span>
+        </div>
+      </div>
+
+      <div class="kpi-card urgent-success" data-kpi="site_visits" onclick="TC.selectKpi('site_visits')">
+        <div class="kpi-label"><span>Site Visits Scheduled</span><span>📍</span></div>
+        <div class="kpi-value kpi-val-green" id="kpi-site-visits">0</div>
+        <div class="kpi-meta" id="kpi-site-visits-meta">
+          <span class="kpi-sub-amber">0 Pending</span>
+          <span class="kpi-sub-sep">•</span>
+          <span class="kpi-sub-red">0 Overdue</span>
+          <span class="kpi-sub-sep">•</span>
+          <span class="kpi-sub-green">0 Done</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Queue Switcher, Contextual Sub-Tabs & Clean Aligned Filter Strip -->
+    <section class="tc-toolbar-stack">
+      <div class="tc-tabs-row">
+        <div class="subtab-bar" role="tablist" aria-label="Workspace Queue Switcher">
+          <button type="button" class="subtab-btn active" id="mode-btn-active" onclick="TC.switchWorkspace('active')">
+            Active Pipeline <span class="subtab-count" id="count-active-total">0</span>
+          </button>
+          <button type="button" class="subtab-btn" id="mode-btn-disq" onclick="TC.switchWorkspace('disqualified')">
+            Assigned Disqualified <span class="subtab-count" id="count-disqualified">0</span>
+          </button>
+        </div>
+
+        <!-- Follow-Up Sub-Tabs (Pre-Visit Due Today vs Overdue Calls Only) -->
+        <div class="subtab-bar" id="tc-subtabs" style="display:none;">
+          <button type="button" class="subtab-btn active" data-subtab="due_today" onclick="TC.selectSubtab('due_today')">
+            Due Today <span class="subtab-count" id="count-due-today">0</span>
+          </button>
+          <button type="button" class="subtab-btn" data-subtab="overdue" onclick="TC.selectSubtab('overdue')">
+            Overdue Calls <span class="subtab-count" id="count-overdue">0</span>
+          </button>
+        </div>
+
+        <!-- Site Visit Sub-Tabs (All vs Pending vs Overdue vs Completed) -->
+        <div class="subtab-bar" id="tc-visit-subtabs" style="display:none;">
+          <button type="button" class="subtab-btn active" data-vsub="all" onclick="TC.selectVisitSubtab('all')">
+            All <span class="subtab-count" id="count-sv-all">0</span>
+          </button>
+          <button type="button" class="subtab-btn" data-vsub="pending" onclick="TC.selectVisitSubtab('pending')">
+            Pending <span class="subtab-count" id="count-sv-pending">0</span>
+          </button>
+          <button type="button" class="subtab-btn" data-vsub="overdue" onclick="TC.selectVisitSubtab('overdue')">
+            Overdue <span class="subtab-count" id="count-sv-overdue">0</span>
+          </button>
+          <button type="button" class="subtab-btn" data-vsub="completed" onclick="TC.selectVisitSubtab('completed')">
+            Completed <span class="subtab-count" id="count-sv-completed">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="tc-filter-bar">
+        <input type="search" id="tc-search" class="form-control tc-search-input" placeholder="Search name, mobile, code, area..." oninput="TC.renderCurrentView()" />
+        <select id="tc-sales-filter" class="form-select tc-filter-select" style="display:none;" onchange="TC.onSalesFilterChange()" aria-label="Filter by Field Sales Person">
+          <option value="ALL">All Field Sales</option>
+        </select>
+        <select id="tc-status-filter" class="form-select tc-filter-select" onchange="TC.renderCurrentView()">
+          <option value="ALL">All Active Statuses</option>
+          <option value="New">New</option>
+          <option value="Contacted">Contacted</option>
+          <option value="Follow-up">Follow-up</option>
+          <option value="Interested">Interested</option>
+          <option value="Site Visit Scheduled">Site Visit Scheduled</option>
+          <option value="Quotation Required">Quotation Required</option>
+          <option value="Design Required">Design Required</option>
+          <option value="Quote / Design Required">Quote / Design Required</option>
+          <option value="Negotiation">Negotiation</option>
+          <option value="Won">Won</option>
+          <option value="Lost">Lost</option>
+        </select>
+        <button type="button" class="btn btn-outline tc-sync-btn" onclick="TC.refreshData(false)">Sync Now</button>
+      </div>
+    </section>
+
+    <!-- Active Pipeline Lead Cards Feed -->
+    <main id="tc-lead-list" class="lead-list" aria-live="polite"></main>
+
+    <!-- Assigned Disqualified Leads Feed (Free-Time Calling & Re-Qualification) -->
+    <section id="tc-disq-section" style="display:none;" aria-live="polite">
+      <div class="surface-card" style="margin-bottom:12px; background:#FFFBEB; border-color:#FDE68A; padding:12px 16px;">
+        <div style="font-size:13px; font-weight:700; color:#92400E;">
+          Free-Time Re-Qualification Queue — Assigned by Management
+        </div>
+        <div style="font-size:12px; color:#78350F; margin-top:2px;">
+          Call these leads during free time. If a customer confirms a monthly bill of <strong>₹500 or more</strong> or valid solar interest, click <strong>Re-Qualify to Pipeline</strong> to move them straight into your active leads.
+        </div>
+      </div>
+      <div id="tc-disq-list" class="lead-list"></div>
+    </section>
+  </div>
+
+  <!-- MODAL 1: Log Call Outcome, Schedule Site Visit & Transfer Lead to Another Telecaller -->
+  <div class="modal-backdrop" id="modal-log-call" role="dialog" aria-modal="true" aria-labelledby="modal-call-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 class="font-display" id="modal-call-title" style="font-size:17px;">Log Call Outcome &amp; Ownership</h2>
+          <p id="modal-call-subtitle" style="font-size:12px; color:var(--text-muted);"></p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="TC.closeModal('modal-log-call')">Close</button>
+      </div>
+      <form id="form-log-call" onsubmit="TC.submitCallLog(event)">
+        <div class="modal-body">
+          <input type="hidden" id="call-lead-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="call-outcome">Call Outcome *</label>
+              <select id="call-outcome" class="form-select" required onchange="TC.handleOutcomeChange()">
+                <option value="Connected - Qualified">Connected - Qualified (Roof, ₹2,500+ bill, Service Area)</option>
+                <option value="Connected - Interested">Connected - Interested</option>
+                <option value="Site Visit Scheduled">Site Visit Scheduled</option>
+                <option value="Connected - Follow-up">Connected - Follow-up</option>
+                <option value="Connected - Not Interested">Connected - Not Interested</option>
+                <option value="Not Connected / RNR">Not Connected / RNR</option>
+                <option value="Invalid / Wrong Number">Invalid / Wrong Number</option>
+                <option value="CUSTOM">Custom Outcome...</option>
+              </select>
+              <input type="text" id="call-outcome-custom" class="form-control" style="display:none; margin-top:6px;" placeholder="Enter custom call outcome..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="call-new-status">Update Lead Status *</label>
+              <select id="call-new-status" class="form-select" required onchange="TC.toggleVisitFields()">
+                <option value="Contacted">Contacted</option>
+                <option value="Follow-up">Follow-up</option>
+                <option value="Interested">Interested</option>
+                <option value="Site Visit Scheduled">Site Visit Scheduled</option>
+                <option value="Lost">Lost</option>
+              </select>
+            </div>
+
+            <div class="form-group" id="group-visit-date" style="display:none;">
+              <label class="form-label" for="call-visit-date">Site Visit Date *</label>
+              <input type="date" id="call-visit-date" class="form-control" />
+            </div>
+            <div class="form-group" id="group-visit-time" style="display:none;">
+              <label class="form-label" for="call-visit-time-select">Site Visit Time *</label>
+              <select id="call-visit-time-select" class="form-select" onchange="TC.toggleCustomTime('call-visit-time-select', 'call-visit-time-custom')">
+                <option value="09:00">09:00 AM</option>
+                <option value="10:00" selected>10:00 AM</option>
+                <option value="11:00">11:00 AM</option>
+                <option value="12:00">12:00 PM</option>
+                <option value="13:00">01:00 PM</option>
+                <option value="14:00">02:00 PM</option>
+                <option value="15:00">03:00 PM</option>
+                <option value="16:00">04:00 PM</option>
+                <option value="17:00">05:00 PM</option>
+                <option value="18:00">06:00 PM</option>
+                <option value="19:00">07:00 PM</option>
+                <option value="20:00">08:00 PM</option>
+                <option value="21:00">09:00 PM</option>
+                <option value="CUSTOM">Custom Time...</option>
+              </select>
+              <input type="time" id="call-visit-time-custom" class="form-control" style="display:none; margin-top:6px;" />
+            </div>
+
+            <div class="form-group" id="group-fup-date">
+              <label class="form-label" for="call-fup-date">Next Follow-up Date</label>
+              <input type="date" id="call-fup-date" class="form-control" />
+            </div>
+            <div class="form-group" id="group-fup-time">
+              <label class="form-label" for="call-fup-time-select">Next Follow-up Time</label>
+              <select id="call-fup-time-select" class="form-select" onchange="TC.toggleCustomTime('call-fup-time-select', 'call-fup-time-custom')">
+                <option value="09:00">09:00 AM</option>
+                <option value="10:00" selected>10:00 AM</option>
+                <option value="11:00">11:00 AM</option>
+                <option value="12:00">12:00 PM</option>
+                <option value="13:00">01:00 PM</option>
+                <option value="14:00">02:00 PM</option>
+                <option value="15:00">03:00 PM</option>
+                <option value="16:00">04:00 PM</option>
+                <option value="17:00">05:00 PM</option>
+                <option value="18:00">06:00 PM</option>
+                <option value="19:00">07:00 PM</option>
+                <option value="20:00">08:00 PM</option>
+                <option value="21:00">09:00 PM</option>
+                <option value="CUSTOM">Custom Time...</option>
+              </select>
+              <input type="time" id="call-fup-time-custom" class="form-control" style="display:none; margin-top:6px;" />
+            </div>
+
+            <div class="form-group full" id="group-sales-rep" style="display:none;">
+              <label class="form-label" for="call-sales-rep">Assign Field Sales Rep (Leave blank for Auto-Territory Routing)</label>
+              <select id="call-sales-rep" class="form-select">
+                <option value="">Auto-Match by Location Territory</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="call-remarks">Conversation Notes &amp; Roof/Bill Details *</label>
+              <textarea id="call-remarks" class="form-textarea" required placeholder="e.g., Monthly bill ₹3,500, RCC flat roof, wants on-grid quote after site inspection..."></textarea>
+            </div>
+          </div>
+
+          <!-- Collapsible Analytics-Safe Telecaller-to-Telecaller Lead Transfer -->
+          <div class="tc-transfer-box">
+            <div class="tc-transfer-toggle-row">
+              <button type="button" class="tc-transfer-toggle-btn" id="btn-toggle-transfer" aria-expanded="false" aria-controls="tc-transfer-panel" onclick="TC.toggleTransferPanel()">
+                <span>Transfer Lead</span>
+                <span id="tc-transfer-caret">▾</span>
+              </button>
+              <span class="tc-transfer-hint">Handoff to another Telecaller (preserves your call metrics)</span>
+            </div>
+
+            <div class="tc-transfer-panel" id="tc-transfer-panel" style="display:none;">
+              <div class="form-grid" style="gap:8px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="call-transfer-telecaller">Target Telecaller (Name &amp; Territories) *</label>
+                  <select id="call-transfer-telecaller" class="form-select">
+                    <option value="">-- Select Telecaller --</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="call-transfer-reason">Transfer Note (Optional)</label>
+                  <input type="text" id="call-transfer-reason" class="form-control" placeholder="e.g., Territory handoff / language preference" />
+                </div>
+              </div>
+              <div class="tc-transfer-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="TC.toggleTransferPanel(false)">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-transfer-lead" onclick="TC.submitTransferLead()">Confirm Transfer</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="TC.closeModal('modal-log-call')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-call">Save Log</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: + Add Single Lead -->
+  <div class="modal-backdrop" id="modal-add-lead" role="dialog" aria-modal="true" aria-labelledby="modal-add-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="font-display" id="modal-add-title" style="font-size:17px;">Add New Solar Lead</h2>
+        <button type="button" class="btn btn-outline btn-sm" onclick="TC.closeModal('modal-add-lead')">Close</button>
+      </div>
+      <form id="form-add-lead" onsubmit="TC.submitNewLead(event)">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="new-customer-name">Customer Full Name *</label>
+              <input type="text" id="new-customer-name" class="form-control" required placeholder="e.g., Rajeshwar Rao" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-mobile">Mobile Number (10-digit) *</label>
+              <input type="tel" id="new-mobile" class="form-control" required placeholder="e.g., 9848012345" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-location">Locality / Area *</label>
+              <input type="text" id="new-location" class="form-control" required placeholder="e.g., Jubilee Hills, Gachibowli, Kukatpally" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-source">Lead Source</label>
+              <select id="new-source" class="form-select">
+                <option value="Inbound Call">Inbound Call</option>
+                <option value="Facebook / Meta Ads">Facebook / Meta Ads</option>
+                <option value="Google Ads">Google Ads</option>
+                <option value="Referral">Referral</option>
+                <option value="PM Surya Ghar Portal">PM Surya Ghar Portal</option>
+                <option value="Cold Outreach">Cold Outreach</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-bill-select">Monthly Electricity Bill *</label>
+              <select id="new-bill-select" class="form-select" required onchange="TC.toggleCustomBill('new-bill-select', 'new-bill-custom')">
+                <option value="₹500 - ₹1,500">₹500 - ₹1,500</option>
+                <option value="₹1,500 - ₹3,000" selected>₹1,500 - ₹3,000</option>
+                <option value="₹3,000 - ₹5,000">₹3,000 - ₹5,000</option>
+                <option value="₹5,000 - ₹10,000">₹5,000 - ₹10,000</option>
+                <option value="Above ₹10,000">Above ₹10,000</option>
+                <option value="Below ₹500">Below ₹500</option>
+                <option value="CUSTOM">Custom Amount / Type Below...</option>
+              </select>
+              <input type="text" id="new-bill-custom" class="form-control" style="display:none; margin-top:6px;" placeholder="Enter exact amount e.g. ₹2,400" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-capacity">Capacity (kW — Optional)</label>
+              <input type="number" step="0.5" min="0.5" max="500" id="new-capacity" class="form-control" placeholder="Leave blank if unknown" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="new-address">Full Street Address / PIN Code</label>
+              <input type="text" id="new-address" class="form-control" placeholder="Plot / House No, Landmark, PIN Code" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="new-requirements">Solar Requirements / Notes</label>
+              <textarea id="new-requirements" class="form-textarea" placeholder="On-grid residential, subsidy inquiry, timeline..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="TC.closeModal('modal-add-lead')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-lead">Create Lead</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Edit Lead Details -->
+  <div class="modal-backdrop" id="modal-edit-lead" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 class="font-display" id="modal-edit-title" style="font-size:17px;">Edit Lead Details</h2>
+          <p id="modal-edit-subtitle" style="font-size:12px; color:var(--text-muted);"></p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="TC.closeModal('modal-edit-lead')">Close</button>
+      </div>
+      <form id="form-edit-lead" onsubmit="TC.submitEditLead(event)">
+        <div class="modal-body">
+          <input type="hidden" id="edit-lead-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="edit-customer-name">Customer Full Name *</label>
+              <input type="text" id="edit-customer-name" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-mobile">Mobile Number (10-digit) *</label>
+              <input type="tel" id="edit-mobile" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-location">Locality / Area *</label>
+              <input type="text" id="edit-location" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-source">Lead Source</label>
+              <input type="text" id="edit-source" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-bill">Monthly Electricity Bill</label>
+              <input type="text" id="edit-bill" class="form-control" placeholder="e.g., ₹2,500" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-capacity">Capacity (kW — Optional)</label>
+              <input type="number" step="0.5" min="0" max="500" id="edit-capacity" class="form-control" placeholder="Leave blank if unknown" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="edit-address">Full Address / PIN Code</label>
+              <input type="text" id="edit-address" class="form-control" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="edit-requirements">Solar Requirements / Notes</label>
+              <textarea id="edit-requirements" class="form-textarea"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="TC.closeModal('modal-edit-lead')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-edit">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Delete / Archive Lead Confirmation -->
+  <div class="modal-backdrop" id="modal-archive-lead" role="dialog" aria-modal="true" aria-labelledby="modal-archive-title">
+    <div class="modal-panel" style="max-width:480px;">
+      <div class="modal-header">
+        <h2 class="font-display" id="modal-archive-title" style="font-size:17px; color:var(--danger-fg);">Archive &amp; Remove Lead</h2>
+        <button type="button" class="btn btn-outline btn-sm" onclick="TC.closeModal('modal-archive-lead')">Close</button>
+      </div>
+      <form id="form-archive-lead" onsubmit="TC.submitArchiveLead(event)">
+        <div class="modal-body">
+          <input type="hidden" id="archive-lead-id" />
+          <p id="archive-lead-summary" style="font-size:13px; color:var(--text-main); margin-bottom:12px;"></p>
+          <div class="form-group">
+            <label class="form-label" for="archive-reason">Reason for Archiving *</label>
+            <select id="archive-reason" class="form-select" required>
+              <option value="Duplicate / Wrong Entry">Duplicate / Wrong Entry</option>
+              <option value="Invalid / Out of Service Area">Invalid / Out of Service Area</option>
+              <option value="Test Record">Test Record</option>
+              <option value="Customer Requested Removal">Customer Requested Removal</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="TC.closeModal('modal-archive-lead')">Cancel</button>
+          <button type="submit" class="btn btn-danger" id="btn-submit-archive">Move to Archive</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Smart Bulk Import / Copy-Paste (< ₹500 Disqualification Threshold) -->
+  <div class="modal-backdrop" id="modal-bulk-import" role="dialog" aria-modal="true" aria-labelledby="modal-import-title">
+    <div class="modal-panel drawer-wide">
+      <div class="modal-header">
+        <div>
+          <h2 class="font-display" id="modal-import-title" style="font-size:17px;">Import or Copy-Paste Leads</h2>
+          <p style="font-size:12px; color:var(--text-muted);">Auto-maps your CSV/Excel export, deduplicates mobiles, and routes &lt; ₹500 bills to Disqualified Leads</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="TC.closeModal('modal-bulk-import')">Close</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+          <div class="subtab-bar">
+            <button type="button" class="subtab-btn active" id="tab-import-file" onclick="TC.switchImportMode('file')">Upload Excel / CSV</button>
+            <button type="button" class="subtab-btn" id="tab-import-paste" onclick="TC.switchImportMode('paste')">Copy &amp; Paste Rows</button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-mapper" style="display:none;" onclick="TC.toggleColumnMapper()">Map Fields</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="TC.downloadSampleCsv()">Sample CSV</button>
+          </div>
+        </div>
+
+        <div id="import-box-file" class="form-group">
+          <label class="form-label" for="import-file-input">Choose .xlsx, .xls, or .csv File</label>
+          <input type="file" id="import-file-input" class="form-control" accept=".xlsx,.xls,.csv" onchange="TC.handleFileSelect(event)" />
+        </div>
+
+        <div id="import-box-paste" class="form-group" style="display:none;">
+          <label class="form-label" for="import-paste-area">Paste copied cells directly from Excel, Google Sheets, or CSV (include header row)</label>
+          <textarea id="import-paste-area" class="form-textarea" style="min-height:110px; font-family:monospace; font-size:12px;" placeholder="Customer Name&#9;Phone Number&#9;Lead Location&#9;Monthly Electricity Bill&#9;Lead Source&#10;Rajesh Kumar&#9;9848012345&#9;Hyderabad&#9;₹1,500 - ₹3,000&#9;Facebook"></textarea>
+          <div style="margin-top:8px;">
+            <button type="button" class="btn btn-navy btn-sm" onclick="TC.parsePastedText()">Parse Pasted Data</button>
+          </div>
+        </div>
+
+        <div id="column-mapper-panel" style="display:none; margin-top:14px; padding:14px; background:var(--blue-50); border:1px solid var(--blue-100); border-radius:var(--radius-md);">
+          <div style="font-size:13px; font-weight:700; color:var(--navy-900); margin-bottom:10px;">Map File Columns to KYPAS Fields</div>
+          <div class="form-grid" id="column-mapper-grid"></div>
+        </div>
+
+        <div id="import-preview-box" style="margin-top:14px; display:none;">
+          <div id="import-preview-summary" style="font-size:13px; font-weight:600; color:var(--navy-900); margin-bottom:8px;"></div>
+          <div id="import-non-numeric-alert" style="display:none; padding:10px 12px; margin-bottom:10px; background:var(--warn-bg); color:var(--warn-fg); border-radius:var(--radius-sm); font-size:12px; font-weight:600;">
+            Some rows contain non-numeric electricity bills (highlighted in yellow). Tick <strong>Import</strong> to keep them or leave unticked to send to <strong>Disqualified_Leads</strong>.
+          </div>
+          <div class="table-wrap" style="max-height:260px;">
+            <table class="data-table" id="import-preview-table"></table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="TC.closeModal('modal-bulk-import')">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-run-import" disabled onclick="TC.submitBulkImport()">Process &amp; Import Leads</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Call & Re-Qualify Assigned Disqualified Lead -->
+  <div class="modal-backdrop" id="modal-requalify-disq" role="dialog" aria-modal="true" aria-labelledby="modal-req-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 class="font-display" id="modal-req-title" style="font-size:17px;">Re-Qualify or Log Disqualified Call</h2>
+          <p id="modal-req-subtitle" style="font-size:12px; color:var(--text-muted);"></p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="TC.closeModal('modal-requalify-disq')">Close</button>
+      </div>
+      <form id="form-requalify-disq" onsubmit="TC.submitDisqDecision(event)">
+        <div class="modal-body">
+          <input type="hidden" id="req-disq-id" />
+          <div class="form-grid">
+            <div class="form-group full">
+              <label class="form-label" for="req-action-mode">Call Decision *</label>
+              <select id="req-action-mode" class="form-select" onchange="TC.toggleRequalifyFields()">
+                <option value="PROMOTE">Qualified (Bill &gt;= ₹500) — Promote to Active Pipeline</option>
+                <option value="KEEP_DISQ">Still Unqualified / RNR — Save Note in Disqualified Queue</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="req-customer-name">Customer Full Name *</label>
+              <input type="text" id="req-customer-name" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="req-mobile">Mobile Number (10-digit) *</label>
+              <input type="tel" id="req-mobile" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="req-location">Locality / Area *</label>
+              <input type="text" id="req-location" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="req-bill">Verified Monthly Electricity Bill *</label>
+              <input type="text" id="req-bill" class="form-control" required placeholder="e.g., ₹2,200" />
+            </div>
+            <div class="form-group" id="req-group-status">
+              <label class="form-label" for="req-lead-status">Initial Active Pipeline Stage</label>
+              <select id="req-lead-status" class="form-select">
+                <option value="Contacted" selected>Contacted</option>
+                <option value="Follow-up">Follow-up</option>
+                <option value="Interested">Interested</option>
+              </select>
+            </div>
+            <div class="form-group" id="req-group-kw">
+              <label class="form-label" for="req-capacity">Capacity (kW — Optional)</label>
+              <input type="number" step="0.5" min="0" max="500" id="req-capacity" class="form-control" placeholder="Optional" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label" for="req-remarks">Call Notes &amp; Qualification Details *</label>
+              <textarea id="req-remarks" class="form-textarea" required placeholder="e.g., Customer confirmed actual monthly bill is ₹2,500 and wants 3kW rooftop solar..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="TC.closeModal('modal-requalify-disq')">Cancel</button>
+          <button type="submit" class="btn btn-success" id="btn-submit-requalify">Promote to Active Pipeline</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 7: Manager-Assigned Tasks Checklist -->
+  <div class="modal-backdrop" id="modal-assigned-tasks" role="dialog" aria-modal="true" aria-labelledby="modal-tasks-title">
+    <div class="modal-panel" style="max-width:560px;">
+      <div class="modal-header">
+        <div>
+          <h2 class="font-display" id="modal-tasks-title" style="font-size:17px;">My Assigned Tasks</h2>
+          <p style="font-size:12px; color:var(--text-muted);">Action items assigned by Management</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="TC.closeModal('modal-assigned-tasks')">Close</button>
+      </div>
+      <div class="modal-body" id="tc-tasks-list"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" onclick="TC.closeModal('modal-assigned-tasks')">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-banner" class="toast-banner" role="status"></div>
+
+  <script>window.__KYPAS_INIT__ = <?!= INIT_JSON ?> || {};</script>
+  <?!= include('JS_Telecaller'); ?>
+</body>
+</html>

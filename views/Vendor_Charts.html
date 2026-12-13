@@ -1,0 +1,795 @@
+<script>
+(function (global) {
+  'use strict';
+
+  var CHART_REGISTRY = new WeakMap();
+  var REGISTERED_PLUGINS = [];
+  var FONT_FAMILY = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, sans-serif";
+
+  function ChartDataLabelsPlugin() {}
+  ChartDataLabelsPlugin.id = 'datalabels';
+
+  function parseAlphaColor(color, alpha) {
+    if (!color || typeof color !== 'string') return 'rgba(37, 99, 235, ' + alpha + ')';
+    if (color.indexOf('rgba') === 0) return color;
+    if (color.charAt(0) === '#') {
+      var hex = color.slice(1);
+      if (hex.length === 3) {
+        hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+      }
+      var num = parseInt(hex, 16);
+      if (!isNaN(num)) {
+        var r = (num >> 16) & 255;
+        var g = (num >> 8) & 255;
+        var b = num & 255;
+        return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+      }
+    }
+    return color;
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    var rad = Math.min(r, w / 2, h / 2);
+    if (rad < 0) rad = 0;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+  }
+
+  function traceMonotoneCurve(ctx, pts) {
+    var n = pts.length;
+    if (!n) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    if (n === 1) return;
+    if (n === 2) {
+      ctx.lineTo(pts[1].x, pts[1].y);
+      return;
+    }
+
+    var dx = [];
+    var dy = [];
+    var slopes = [];
+    var tangents = new Array(n);
+
+    for (var i = 0; i < n - 1; i++) {
+      var deltaX = pts[i + 1].x - pts[i].x;
+      var deltaY = pts[i + 1].y - pts[i].y;
+      dx.push(deltaX);
+      dy.push(deltaY);
+      slopes.push(deltaX !== 0 ? (deltaY / deltaX) : 0);
+    }
+
+    tangents[0] = slopes[0];
+    tangents[n - 1] = slopes[n - 2];
+
+    for (var j = 1; j < n - 1; j++) {
+      var prevS = slopes[j - 1];
+      var nextS = slopes[j];
+      if (prevS === 0 || nextS === 0 || (prevS < 0 && nextS > 0) || (prevS > 0 && nextS < 0)) {
+        tangents[j] = 0;
+      } else {
+        tangents[j] = (prevS + nextS) / 2;
+      }
+    }
+
+    // Fritsch-Carlson monotonicity clamp guarantees curves pass cleanly through
+    // every peak/valley without overshooting or dipping below the baseline.
+    for (var k = 0; k < n - 1; k++) {
+      var s = slopes[k];
+      if (s === 0) {
+        tangents[k] = 0;
+        tangents[k + 1] = 0;
+      } else {
+        var a = tangents[k] / s;
+        var b = tangents[k + 1] / s;
+        var sq = a * a + b * b;
+        if (sq > 9) {
+          var tau = 3 / Math.sqrt(sq);
+          tangents[k] = tau * a * s;
+          tangents[k + 1] = tau * b * s;
+        }
+      }
+    }
+
+    for (var p = 0; p < n - 1; p++) {
+      var h = dx[p] / 3;
+      var cp1x = pts[p].x + h;
+      var cp1y = pts[p].y + tangents[p] * h;
+      var cp2x = pts[p + 1].x - h;
+      var cp2y = pts[p + 1].y - tangents[p + 1] * h;
+      ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, pts[p + 1].x, pts[p + 1].y);
+    }
+  }
+
+  function ensureTooltipEl() {
+    var tip = document.getElementById('kypasLocalChartTooltip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'kypasLocalChartTooltip';
+      tip.style.cssText = [
+        'position:fixed',
+        'z-index:9999',
+        'pointer-events:none',
+        'background:#0F172A',
+        'color:#FFFFFF',
+        'font-family:' + FONT_FAMILY,
+        'font-size:12px',
+        'font-weight:700',
+        'font-variant-numeric:tabular-nums',
+        'padding:6px 10px',
+        'border-radius:8px',
+        'box-shadow:0 6px 18px rgba(15,23,42,0.24)',
+        'white-space:nowrap',
+        'display:none'
+      ].join(';');
+      document.body.appendChild(tip);
+    }
+    return tip;
+  }
+
+  function LocalChart(canvasOrCtx, config) {
+    var canvas = canvasOrCtx && canvasOrCtx.canvas ? canvasOrCtx.canvas : canvasOrCtx;
+    if (!canvas || !canvas.getContext) return;
+
+    var prev = CHART_REGISTRY.get(canvas);
+    if (prev && typeof prev.destroy === 'function') {
+      prev.destroy();
+    }
+
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.config = config || {};
+    this.type = (config && config.type) || 'bar';
+    this.data = (config && config.data) || { labels: [], datasets: [] };
+    this.options = (config && config.options) || {};
+    this._hitTargets = [];
+    this._hoverIndex = -1;
+
+    CHART_REGISTRY.set(canvas, this);
+    this._bindEvents();
+    this.render();
+  }
+
+  LocalChart.getChart = function (canvasOrId) {
+    var target = typeof canvasOrId === 'string'
+      ? document.getElementById(canvasOrId)
+      : (canvasOrId && canvasOrId.canvas ? canvasOrId.canvas : canvasOrId);
+    return target ? (CHART_REGISTRY.get(target) || null) : null;
+  };
+
+  LocalChart.register = function () {
+    for (var i = 0; i < arguments.length; i++) {
+      if (arguments[i] && REGISTERED_PLUGINS.indexOf(arguments[i]) === -1) {
+        REGISTERED_PLUGINS.push(arguments[i]);
+      }
+    }
+  };
+
+  LocalChart.prototype.update = function () {
+    this.render();
+  };
+
+  LocalChart.prototype.resize = function () {
+    this.render();
+  };
+
+  LocalChart.prototype.destroy = function () {
+    if (this._resizeObserver) {
+      try { this._resizeObserver.disconnect(); } catch (e) {}
+    }
+    if (this._onWinResize) {
+      window.removeEventListener('resize', this._onWinResize);
+    }
+    if (this._onClick) {
+      this.canvas.removeEventListener('click', this._onClick);
+    }
+    if (this._onMouseMove) {
+      this.canvas.removeEventListener('mousemove', this._onMouseMove);
+    }
+    if (this._onMouseLeave) {
+      this.canvas.removeEventListener('mouseleave', this._onMouseLeave);
+    }
+    var tip = document.getElementById('kypasLocalChartTooltip');
+    if (tip) tip.style.display = 'none';
+    CHART_REGISTRY.delete(this.canvas);
+  };
+
+  LocalChart.prototype._bindEvents = function () {
+    var self = this;
+    var canvas = this.canvas;
+
+    this._onWinResize = function () { self.render(); };
+    window.addEventListener('resize', this._onWinResize);
+
+    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+      this._resizeObserver = new ResizeObserver(function () {
+        self.render();
+      });
+      this._resizeObserver.observe(canvas.parentElement);
+    }
+
+    this._onMouseMove = function (evt) {
+      var rect = canvas.getBoundingClientRect();
+      var mx = evt.clientX - rect.left;
+      var my = evt.clientY - rect.top;
+      var hit = self._hitTest(mx, my);
+      var tip = ensureTooltipEl();
+
+      if (hit && hit.kind === 'legend') {
+        canvas.style.cursor = 'pointer';
+        tip.style.display = 'none';
+        if (self._hoverIndex !== -1) {
+          self._hoverIndex = -1;
+          self.render();
+        }
+        return;
+      }
+
+      if (hit) {
+        canvas.style.cursor = typeof self.options.onClick === 'function' ? 'pointer' : 'default';
+        tip.innerHTML = hit.tooltipHtml;
+        tip.style.left = Math.min(window.innerWidth - 220, evt.clientX + 12) + 'px';
+        tip.style.top = Math.max(8, evt.clientY - 34) + 'px';
+        tip.style.display = 'block';
+        if (self._hoverIndex !== hit.index) {
+          self._hoverIndex = hit.index;
+          self.render();
+        }
+      } else {
+        canvas.style.cursor = 'default';
+        tip.style.display = 'none';
+        if (self._hoverIndex !== -1) {
+          self._hoverIndex = -1;
+          self.render();
+        }
+      }
+    };
+
+    this._onMouseLeave = function () {
+      canvas.style.cursor = 'default';
+      var tip = document.getElementById('kypasLocalChartTooltip');
+      if (tip) tip.style.display = 'none';
+      if (self._hoverIndex !== -1) {
+        self._hoverIndex = -1;
+        self.render();
+      }
+    };
+
+    this._onClick = function (evt) {
+      var rect = canvas.getBoundingClientRect();
+      var mx = evt.clientX - rect.left;
+      var my = evt.clientY - rect.top;
+      var hit = self._hitTest(mx, my);
+      if (!hit) return;
+
+      if (hit.kind === 'legend') {
+        var datasets = Array.isArray(self.data.datasets) ? self.data.datasets : [];
+        var targetDs = datasets[hit.datasetIndex];
+        if (targetDs) {
+          targetDs.hidden = !Boolean(targetDs.hidden);
+          var tip = document.getElementById('kypasLocalChartTooltip');
+          if (tip) tip.style.display = 'none';
+          self.render();
+        }
+        return;
+      }
+
+      if (typeof self.options.onClick === 'function') {
+        self.options.onClick(evt, [{ index: hit.index, datasetIndex: hit.datasetIndex || 0 }]);
+      }
+    };
+
+    canvas.addEventListener('mousemove', this._onMouseMove);
+    canvas.addEventListener('mouseleave', this._onMouseLeave);
+    canvas.addEventListener('click', this._onClick);
+  };
+
+  LocalChart.prototype._hitTest = function (mx, my) {
+    for (var i = this._hitTargets.length - 1; i >= 0; i--) {
+      var t = this._hitTargets[i];
+      if (t.shape === 'rect') {
+        if (mx >= t.x && mx <= t.x + t.w && my >= t.y && my <= t.y + t.h) return t;
+      } else if (t.shape === 'arc') {
+        var dx = mx - t.cx;
+        var dy = my - t.cy;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist >= t.innerR && dist <= t.outerR) {
+          var ang = Math.atan2(dy, dx);
+          if (ang < -Math.PI / 2) ang += Math.PI * 2;
+          if (ang >= t.startAngle && ang <= t.endAngle) return t;
+        }
+      }
+    }
+    return null;
+  };
+
+  LocalChart.prototype.render = function () {
+    var canvas = this.canvas;
+    var parent = canvas.parentElement;
+    var w = (parent && parent.clientWidth) || canvas.clientWidth || 320;
+    var h = (parent && parent.clientHeight) || canvas.clientHeight || 240;
+    if (w <= 0 || h <= 0) return;
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+
+    var ctx = this.ctx;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+    this._hitTargets = [];
+
+    if (this.type === 'doughnut' || this.type === 'pie') {
+      this._renderDoughnut(ctx, w, h);
+    } else if (this.type === 'line') {
+      this._renderLine(ctx, w, h);
+    } else {
+      this._renderHorizontalBar(ctx, w, h);
+    }
+
+    ctx.restore();
+  };
+
+  LocalChart.prototype._renderHorizontalBar = function (ctx, w, h) {
+    var labels = Array.isArray(this.data.labels) ? this.data.labels : [];
+    var ds = (this.data.datasets && this.data.datasets[0]) || { data: [], backgroundColor: '#2563EB' };
+    var values = Array.isArray(ds.data) ? ds.data : [];
+    var colors = Array.isArray(ds.backgroundColor) ? ds.backgroundColor : [];
+    var pad = (this.options.layout && this.options.layout.padding) || {};
+    var rightPad = Number(pad.right) || 96;
+    var dlCfg = (this.options.plugins && this.options.plugins.datalabels) || {};
+
+    if (!labels.length) return;
+
+    ctx.font = '700 11.5px ' + FONT_FAMILY;
+    var maxLabelW = 0;
+    for (var i = 0; i < labels.length; i++) {
+      var lw = ctx.measureText(String(labels[i])).width;
+      if (lw > maxLabelW) maxLabelW = lw;
+    }
+
+    var leftMargin = Math.min(Math.max(maxLabelW + 14, 96), Math.floor(w * 0.44));
+    var topMargin = 8;
+    var bottomMargin = 22;
+    var plotW = Math.max(40, w - leftMargin - rightPad);
+    var plotH = Math.max(40, h - topMargin - bottomMargin);
+
+    var rawMax = 1;
+    for (var j = 0; j < values.length; j++) {
+      var v = Number(values[j]) || 0;
+      if (v > rawMax) rawMax = v;
+    }
+    var step = rawMax <= 5 ? 1 : (rawMax <= 20 ? 5 : Math.ceil(rawMax / 5 / 5) * 5);
+    var axisMax = Math.max(step, Math.ceil(rawMax / step) * step);
+
+    ctx.font = '600 11px ' + FONT_FAMILY;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (var tick = 0; tick <= axisMax; tick += step) {
+      var tx = leftMargin + (tick / axisMax) * plotW;
+      ctx.strokeStyle = '#F1F5F9';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tx, topMargin);
+      ctx.lineTo(tx, topMargin + plotH);
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748B';
+      ctx.fillText(String(tick), tx, topMargin + plotH + 5);
+    }
+
+    var rowH = plotH / labels.length;
+    var barH = Math.min(Number(ds.maxBarThickness) || 20, Math.max(10, rowH * 0.66));
+
+    for (var r = 0; r < labels.length; r++) {
+      var val = Number(values[r]) || 0;
+      var centerY = topMargin + r * rowH + rowH / 2;
+      var barY = centerY - barH / 2;
+      var barW = val > 0 ? Math.max(4, (val / axisMax) * plotW) : 0;
+      var fillCol = colors[r] || (typeof ds.backgroundColor === 'string' ? ds.backgroundColor : '#2563EB');
+
+      ctx.font = '700 11.5px ' + FONT_FAMILY;
+      ctx.fillStyle = this._hoverIndex === r ? '#0F172A' : '#1E293B';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(labels[r]), leftMargin - 10, centerY);
+
+      if (barW > 0) {
+        ctx.save();
+        if (this._hoverIndex === r) ctx.globalAlpha = 0.88;
+        ctx.fillStyle = fillCol;
+        roundRectPath(ctx, leftMargin, barY, barW, barH, Number(ds.borderRadius) || 5);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      var labelStr = '';
+      if (dlCfg.display !== false && typeof dlCfg.formatter === 'function') {
+        labelStr = String(dlCfg.formatter(val, { chart: this, dataIndex: r, datasetIndex: 0, dataset: ds }) || '');
+      } else if (val > 0) {
+        labelStr = String(val);
+      }
+
+      if (labelStr) {
+        ctx.font = '800 11px ' + FONT_FAMILY;
+        ctx.fillStyle = dlCfg.color || '#0F172A';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelStr, leftMargin + barW + 7, centerY);
+      }
+
+      this._hitTargets.push({
+        shape: 'rect',
+        x: 0,
+        y: topMargin + r * rowH,
+        w: w,
+        h: rowH,
+        index: r,
+        datasetIndex: 0,
+        tooltipHtml: String(labels[r]) + ': ' + (labelStr || val)
+      });
+    }
+  };
+
+  LocalChart.prototype._renderLine = function (ctx, w, h) {
+    var labels = Array.isArray(this.data.labels) ? this.data.labels : [];
+    var datasets = Array.isArray(this.data.datasets) ? this.data.datasets : [];
+    var dlCfg = (this.options.plugins && this.options.plugins.datalabels) || {};
+    var legendCfg = (this.options.plugins && this.options.plugins.legend) || {};
+    var showLegend = legendCfg.display !== false && datasets.length > 0;
+
+    // 1. Measure & render interactive clickable legend items first so we reserve
+    //    guaranteed headroom below the legend before plotting any peak data labels.
+    var legendRows = 1;
+    var rightMargin = 22;
+    if (showLegend) {
+      ctx.font = '700 11.5px ' + FONT_FAMILY;
+      var items = datasets.map(function (ds, idx) {
+        var title = String(ds.label || '');
+        var tw = ctx.measureText(title).width;
+        return {
+          idx: idx,
+          ds: ds,
+          title: title,
+          tw: tw,
+          itemW: 15 + tw + 14
+        };
+      });
+
+      var totalLegendW = items.reduce(function (sum, it) { return sum + it.itemW; }, 0);
+      var maxAvailW = Math.max(180, w - 20);
+      legendRows = totalLegendW <= maxAvailW ? 1 : 2;
+
+      var rowY = 14;
+      var cursorX = w - rightMargin;
+      if (legendRows === 1) {
+        for (var d = items.length - 1; d >= 0; d--) {
+          var item = items[d];
+          var isHidden = Boolean(item.ds.hidden);
+          var textX = cursorX - item.tw;
+          var dotCx = textX - 9;
+          var hitX = dotCx - 8;
+          var hitW = (cursorX - hitX) + 4;
+
+          ctx.save();
+          ctx.fillStyle = isHidden ? '#94A3B8' : '#1E293B';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(item.title, textX, rowY);
+
+          if (isHidden) {
+            ctx.strokeStyle = '#94A3B8';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(textX - 1, rowY);
+            ctx.lineTo(textX + item.tw + 1, rowY);
+            ctx.stroke();
+          }
+
+          ctx.globalAlpha = isHidden ? 0.35 : 1;
+          ctx.fillStyle = item.ds.borderColor || '#2563EB';
+          ctx.beginPath();
+          ctx.arc(dotCx, rowY, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          this._hitTargets.push({
+            shape: 'rect',
+            kind: 'legend',
+            datasetIndex: item.idx,
+            x: hitX,
+            y: rowY - 12,
+            w: hitW,
+            h: 24
+          });
+
+          cursorX = hitX - 10;
+        }
+      } else {
+        // Two-row centered/right wrap for narrow mobile screens
+        var curRowY = 12;
+        var rowStartX = 12;
+        var xPos = rowStartX;
+        for (var m = 0; m < items.length; m++) {
+          var mItem = items[m];
+          if (xPos + mItem.itemW > w - 8 && xPos > rowStartX) {
+            xPos = rowStartX;
+            curRowY += 20;
+          }
+          var mHidden = Boolean(mItem.ds.hidden);
+          var mDotCx = xPos + 5;
+          var mTextX = xPos + 14;
+
+          ctx.save();
+          ctx.globalAlpha = mHidden ? 0.35 : 1;
+          ctx.fillStyle = mItem.ds.borderColor || '#2563EB';
+          ctx.beginPath();
+          ctx.arc(mDotCx, curRowY, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          ctx.fillStyle = mHidden ? '#94A3B8' : '#1E293B';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(mItem.title, mTextX, curRowY);
+
+          if (mHidden) {
+            ctx.strokeStyle = '#94A3B8';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(mTextX - 1, curRowY);
+            ctx.lineTo(mTextX + mItem.tw + 1, curRowY);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          this._hitTargets.push({
+            shape: 'rect',
+            kind: 'legend',
+            datasetIndex: mItem.idx,
+            x: xPos - 2,
+            y: curRowY - 10,
+            w: mItem.itemW,
+            h: 20
+          });
+
+          xPos += mItem.itemW;
+        }
+      }
+    }
+
+    // 2. Dynamically rescale Y-axis strictly against currently VISIBLE datasets
+    var visibleDatasets = [];
+    var rawMax = 0;
+    for (var vIdx = 0; vIdx < datasets.length; vIdx++) {
+      var dsItem = datasets[vIdx];
+      if (!dsItem || dsItem.hidden) continue;
+      visibleDatasets.push({ ds: dsItem, dsIdx: vIdx });
+      var arrVals = Array.isArray(dsItem.data) ? dsItem.data : [];
+      for (var k = 0; k < arrVals.length; k++) {
+        var valNum = Number(arrVals[k]) || 0;
+        if (valNum > rawMax) rawMax = valNum;
+      }
+    }
+    if (rawMax <= 0) rawMax = 1;
+
+    var paddedMax = rawMax <= 4 ? (rawMax + 1) : Math.ceil(rawMax * 1.22);
+    var step;
+    if (paddedMax <= 5) {
+      step = 1;
+    } else if (paddedMax <= 12) {
+      step = 2;
+    } else if (paddedMax <= 25) {
+      step = 5;
+    } else if (paddedMax <= 50) {
+      step = 10;
+    } else {
+      var rough = paddedMax / 4;
+      var mag = Math.pow(10, Math.floor(Math.log(rough) / Math.LN10));
+      var norm = rough / mag;
+      var niceNorm = norm <= 1.2 ? 1 : (norm <= 2.2 ? 2 : (norm <= 5 ? 5 : 10));
+      step = niceNorm * mag;
+    }
+    var axisMax = Math.max(step, Math.ceil(paddedMax / step) * step);
+    if ((axisMax - rawMax) / axisMax < 0.14) {
+      axisMax += step;
+    }
+
+    ctx.font = '600 11px ' + FONT_FAMILY;
+    var maxTickW = ctx.measureText(String(axisMax)).width;
+    var leftMargin = Math.max(38, Math.ceil(maxTickW) + 14);
+    var topMargin = showLegend ? (legendRows > 1 ? 66 : 48) : 26;
+    var bottomMargin = 34;
+    var plotW = Math.max(40, w - leftMargin - rightMargin);
+    var plotH = Math.max(40, h - topMargin - bottomMargin);
+
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (var tick = 0; tick <= axisMax + 0.0001; tick += step) {
+      var tickVal = Math.round(tick);
+      var ty = topMargin + plotH - (tickVal / axisMax) * plotH;
+      ctx.strokeStyle = '#F1F5F9';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(leftMargin, ty);
+      ctx.lineTo(leftMargin + plotW, ty);
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748B';
+      ctx.fillText(String(tickVal), leftMargin - 8, ty);
+    }
+
+    var count = labels.length;
+    if (!count) return;
+    var stepX = count > 1 ? plotW / (count - 1) : 0;
+    var labelStride = count > 16 ? Math.ceil(count / 10) : (count > 9 ? 2 : 1);
+
+    ctx.font = '600 10.5px ' + FONT_FAMILY;
+    ctx.fillStyle = '#64748B';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (var i = 0; i < count; i++) {
+      var px = count > 1 ? (leftMargin + i * stepX) : (leftMargin + plotW / 2);
+      if (i % labelStride === 0 || i === count - 1) {
+        ctx.fillText(String(labels[i]), px, topMargin + plotH + 8);
+      }
+
+      var tipParts = ['<div style="margin-bottom:3px;color:#93C5FD;">' + String(labels[i]) + '</div>'];
+      for (var vd = 0; vd < visibleDatasets.length; vd++) {
+        var vDs = visibleDatasets[vd].ds;
+        var val = Number((vDs.data || [])[i]) || 0;
+        tipParts.push('<div>' + String(vDs.label || '') + ': ' + val + '</div>');
+      }
+
+      var hitW = count > 1 ? stepX : plotW;
+      this._hitTargets.push({
+        shape: 'rect',
+        kind: 'point',
+        x: px - hitW / 2,
+        y: topMargin,
+        w: hitW,
+        h: plotH,
+        index: i,
+        datasetIndex: 0,
+        tooltipHtml: tipParts.join('')
+      });
+    }
+
+    if (this._hoverIndex >= 0 && this._hoverIndex < count) {
+      var hx = count > 1 ? (leftMargin + this._hoverIndex * stepX) : (leftMargin + plotW / 2);
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(hx, topMargin);
+      ctx.lineTo(hx, topMargin + plotH);
+      ctx.stroke();
+    }
+
+    var self = this;
+    visibleDatasets.forEach(function (entry) {
+      var ds = entry.ds;
+      var dsIdx = entry.dsIdx;
+      var arr = Array.isArray(ds.data) ? ds.data : [];
+      if (!arr.length) return;
+
+      var pts = [];
+      for (var p = 0; p < count; p++) {
+        var val = Number(arr[p]) || 0;
+        var x = count > 1 ? (leftMargin + p * stepX) : (leftMargin + plotW / 2);
+        var y = topMargin + plotH - (val / axisMax) * plotH;
+        pts.push({ x: x, y: y, val: val });
+      }
+
+      if (ds.fill) {
+        traceMonotoneCurve(ctx, pts);
+        ctx.lineTo(pts[pts.length - 1].x, topMargin + plotH);
+        ctx.lineTo(pts[0].x, topMargin + plotH);
+        ctx.closePath();
+        ctx.fillStyle = ds.backgroundColor || parseAlphaColor(ds.borderColor, 0.08);
+        ctx.fill();
+      }
+
+      ctx.save();
+      traceMonotoneCurve(ctx, pts);
+      ctx.strokeStyle = ds.borderColor || '#2563EB';
+      ctx.lineWidth = Number(ds.borderWidth) || 2.2;
+      if (Array.isArray(ds.borderDash)) ctx.setLineDash(ds.borderDash);
+      ctx.stroke();
+      ctx.restore();
+
+      var rad = Number(ds.pointRadius) || 3;
+      pts.forEach(function (pt, pIdx) {
+        ctx.fillStyle = ds.borderColor || '#2563EB';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, self._hoverIndex === pIdx ? rad + 1.5 : rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (dlCfg.display !== false && typeof dlCfg.formatter === 'function') {
+          var dlText = String(dlCfg.formatter(pt.val, { chart: self, dataIndex: pIdx, datasetIndex: dsIdx, dataset: ds }) || '');
+          if (dlText) {
+            ctx.font = '800 10.5px ' + FONT_FAMILY;
+            ctx.fillStyle = typeof dlCfg.color === 'function'
+              ? dlCfg.color({ dataset: ds, dataIndex: pIdx })
+              : (ds.borderColor || '#0F172A');
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            // Clamp horizontally inside canvas and keep above point without hitting legend
+            var labelY = Math.max(topMargin - 2, pt.y - 6);
+            var labelX = Math.max(leftMargin + 8, Math.min(w - 12, pt.x));
+            ctx.fillText(dlText, labelX, labelY);
+          }
+        }
+      });
+    });
+  };
+
+  LocalChart.prototype._renderDoughnut = function (ctx, w, h) {
+    var labels = Array.isArray(this.data.labels) ? this.data.labels : [];
+    var ds = (this.data.datasets && this.data.datasets[0]) || { data: [], backgroundColor: [] };
+    var values = Array.isArray(ds.data) ? ds.data : [];
+    var colors = Array.isArray(ds.backgroundColor) ? ds.backgroundColor : [];
+
+    var total = 0;
+    for (var i = 0; i < values.length; i++) {
+      total += Math.max(0, Number(values[i]) || 0);
+    }
+    if (total <= 0) return;
+
+    var cx = w / 2;
+    var cy = h / 2;
+    var outerR = Math.max(20, Math.min(w, h) / 2 - 4);
+    var cutoutPct = parseFloat(String(this.options.cutout || '68%').replace('%', '')) / 100;
+    var innerR = outerR * (isNaN(cutoutPct) ? 0.68 : cutoutPct);
+
+    var startAngle = -Math.PI / 2;
+    for (var j = 0; j < values.length; j++) {
+      var val = Math.max(0, Number(values[j]) || 0);
+      if (val <= 0) continue;
+      var sliceAngle = (val / total) * Math.PI * 2;
+      var endAngle = startAngle + sliceAngle;
+      var rOuter = this._hoverIndex === j ? outerR + 3 : outerR;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, rOuter, startAngle, endAngle);
+      ctx.arc(cx, cy, innerR, endAngle, startAngle, true);
+      ctx.closePath();
+      ctx.fillStyle = colors[j] || '#2563EB';
+      ctx.fill();
+
+      if (values.length > 1) {
+        ctx.strokeStyle = ds.borderColor || '#FFFFFF';
+        ctx.lineWidth = Number(ds.borderWidth) || 2;
+        ctx.stroke();
+      }
+
+      this._hitTargets.push({
+        shape: 'arc',
+        kind: 'arc',
+        cx: cx,
+        cy: cy,
+        innerR: innerR,
+        outerR: outerR + 4,
+        startAngle: startAngle,
+        endAngle: endAngle,
+        index: j,
+        datasetIndex: 0,
+        tooltipHtml: String(labels[j] || 'Group') + ': ' + val
+      });
+
+      startAngle = endAngle;
+    }
+  };
+
+  global.Chart = LocalChart;
+  global.ChartDataLabels = ChartDataLabelsPlugin;
+})(window);
+</script>

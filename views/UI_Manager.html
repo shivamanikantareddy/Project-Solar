@@ -1,0 +1,2725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Leads &amp; Performance OS — Executive Management Dashboard</title>
+  <?!= include('Shared_Styles'); ?>
+  <style>
+    :root {
+      --mgr-bg: #F3F6FA;
+      --mgr-card: #FFFFFF;
+      --mgr-subtle: #F8FAFC;
+      --mgr-ink: #0F172A;
+      --mgr-sub: #334155;
+      --mgr-muted: #64748B;
+      --mgr-border: #E2E8F0;
+      --mgr-border-strong: #CBD5E1;
+      --mgr-cobalt: #2563EB;
+      --mgr-cobalt-dark: #1D4ED8;
+      --mgr-cobalt-soft: #EFF6FF;
+      --mgr-emerald: #059669;
+      --mgr-emerald-bg: #ECFDF5;
+      --mgr-amber: #D97706;
+      --mgr-amber-bg: #FFFBEB;
+      --mgr-crimson: #DC2626;
+      --mgr-crimson-bg: #FEF2F2;
+      --mgr-indigo: #4F46E5;
+      --mgr-indigo-bg: #EEF2FF;
+      --mgr-font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --mgr-font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--mgr-bg);
+      color: var(--mgr-ink);
+      font-family: var(--mgr-font-sans);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Semantic Colored Font Utilities for Scorecards & Tables */
+    .sem-cobalt { color: #2563EB !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .sem-indigo { color: #4F46E5 !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .sem-emerald { color: #059669 !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .sem-amber { color: #D97706 !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .sem-crimson { color: #DC2626 !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .sem-slate { color: #334155 !important; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* Compact Single-Row Topbar with Brand_Logo */
+    .mgr-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      min-height: 58px;
+      background: #0F172A;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 24px;
+      gap: 12px;
+      border-bottom: 1px solid #1E293B;
+    }
+    .mgr-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .mgr-brand-divider {
+      width: 1px;
+      height: 26px;
+      background: rgba(255, 255, 255, 0.16);
+      flex-shrink: 0;
+    }
+    .mgr-brand-title {
+      font-family: var(--mgr-font-display);
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mgr-role-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #1E293B;
+      color: #93C5FD;
+      white-space: nowrap;
+    }
+    .mgr-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .mgr-live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #E2E8F0;
+      background: #1E293B;
+      border: 1px solid #334155;
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .mgr-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10B981;
+      display: inline-block;
+    }
+    .mgr-live-dot.queued { background: #D97706; }
+    .mgr-live-dot.syncing { background: #3B82F6; }
+
+    .mgr-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid #334155;
+      background: #1E293B;
+      color: #F8FAFC;
+      font-family: var(--mgr-font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mgr-icon-btn:hover { background: #334155; }
+    .mgr-icon-btn.primary {
+      background: var(--mgr-cobalt);
+      border-color: var(--mgr-cobalt);
+      color: #FFFFFF;
+    }
+    .mgr-icon-btn.primary:hover { background: var(--mgr-cobalt-dark); }
+
+    /* Clean Horizontal Navigation Sub-Bar */
+    .mgr-nav {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--mgr-border);
+      padding: 0 24px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .mgr-nav::-webkit-scrollbar { display: none; }
+    .mgr-tab {
+      border: none;
+      background: transparent;
+      padding: 13px 16px;
+      font-family: var(--mgr-font-sans);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--mgr-muted);
+      border-bottom: 2.5px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mgr-tab:hover { color: var(--mgr-ink); }
+    .mgr-tab.active {
+      color: var(--mgr-cobalt);
+      border-bottom-color: var(--mgr-cobalt);
+    }
+
+    /* Fluid Responsive Container */
+    .mgr-shell {
+      width: 100%;
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 20px 24px 44px;
+    }
+    .mgr-panel { display: none; }
+    .mgr-panel.active { display: block; }
+
+    /* Executive Title + Unified IST Time-Horizon Header */
+    .mgr-page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .mgr-page-title {
+      font-family: var(--mgr-font-display);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--mgr-ink);
+      margin: 0;
+      letter-spacing: -0.025em;
+    }
+    .mgr-page-sub {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--mgr-muted);
+      margin-top: 2px;
+    }
+    .mgr-horizon-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .mgr-stepper {
+      display: inline-flex;
+      align-items: center;
+      background: #FFFFFF;
+      border: 1px solid var(--mgr-border);
+      border-radius: 11px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .mgr-step-btn {
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--mgr-sub);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .mgr-step-btn:hover:not(:disabled) {
+      background: var(--mgr-cobalt-soft);
+      color: var(--mgr-cobalt);
+    }
+    .mgr-step-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .mgr-period-label {
+      padding: 0 11px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--mgr-ink);
+      white-space: nowrap;
+    }
+
+    /* Row 1: 5-Card Executive KPI Strip + 6-Card Individual Sales KPI Grid */
+    .mgr-kpi-5 {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .mgr-kpi-6 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (min-width: 1280px) {
+      .mgr-kpi-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+    @media (max-width: 1180px) {
+      .mgr-kpi-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .mgr-kpi-5, .mgr-kpi-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    }
+    @media (max-width: 460px) {
+      .mgr-kpi-5, .mgr-kpi-6 { grid-template-columns: 1fr; }
+    }
+    .mgr-stat-card {
+      background: var(--mgr-card);
+      border: 1px solid var(--mgr-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .mgr-stat-card:hover {
+      border-color: var(--mgr-cobalt);
+      transform: translateY(-1px);
+    }
+    .mgr-stat-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .mgr-stat-icon.amber { background: var(--mgr-amber-bg); color: var(--mgr-amber); }
+    .mgr-stat-icon.blue { background: var(--mgr-cobalt-soft); color: var(--mgr-cobalt); }
+    .mgr-stat-icon.emerald { background: var(--mgr-emerald-bg); color: var(--mgr-emerald); }
+    .mgr-stat-icon.indigo { background: var(--mgr-indigo-bg); color: var(--mgr-indigo); }
+    .mgr-stat-icon.crimson { background: var(--mgr-crimson-bg); color: var(--mgr-crimson); }
+
+    .mgr-stat-body {
+      min-width: 0;
+      flex: 1;
+    }
+    .mgr-stat-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--mgr-muted);
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mgr-stat-val {
+      font-family: var(--mgr-font-display);
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (min-width: 1024px) {
+      .mgr-stat-card { padding: 18px 20px; }
+      .mgr-stat-val { font-size: 28px; }
+    }
+    .mgr-stat-delta {
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 5px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .mgr-stat-delta.positive { color: var(--mgr-emerald); }
+    .mgr-stat-delta.negative { color: var(--mgr-crimson); }
+    .mgr-stat-delta.neutral { color: var(--mgr-muted); }
+    .mgr-stat-sub {
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    /* Row 2: 2-Column Visual Analytics Grid */
+    .mgr-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 960px) {
+      .mgr-grid-2 { grid-template-columns: 1fr; }
+      .mgr-hide-mobile { display: none; }
+    }
+
+    /* Row 3: 3-Column Bento Grid */
+    .mgr-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 1120px) {
+      .mgr-grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .mgr-card {
+      background: var(--mgr-card);
+      border: 1px solid var(--mgr-border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .mgr-grid-2 .mgr-card,
+    .mgr-grid-3 .mgr-card {
+      margin-bottom: 0;
+    }
+    .mgr-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .mgr-card-title {
+      font-family: var(--mgr-font-display);
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0;
+      letter-spacing: -0.015em;
+      color: var(--mgr-ink);
+    }
+    .mgr-card-hint {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mgr-muted);
+    }
+    .mgr-chart-box {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+    @media (min-width: 1520px) {
+      .mgr-chart-box { height: 330px; }
+    }
+
+    /* Interactive Operational Activity Calendar Grid (IST) */
+    .mgr-cal-grid-head {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .mgr-cal-dow {
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--mgr-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 4px 0;
+    }
+    .mgr-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .mgr-cal-cell {
+      min-height: 84px;
+      border: 1px solid var(--mgr-border);
+      border-radius: 10px;
+      background: #FFFFFF;
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .mgr-cal-cell.outside {
+      background: #F8FAFC;
+      border-color: #F1F5F9;
+      opacity: 0.52;
+    }
+    .mgr-cal-cell.empty-day {
+      background: #FAFBFD;
+    }
+    .mgr-cal-cell.has-activity {
+      cursor: pointer;
+      border-color: #CBD5E1;
+    }
+    .mgr-cal-cell.has-activity:hover {
+      border-color: var(--mgr-cobalt);
+      background: #F8FAFF;
+    }
+    .mgr-cal-cell.selected {
+      border: 2px solid var(--mgr-cobalt);
+      background: #EFF6FF;
+    }
+    .mgr-cal-day-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--mgr-ink);
+    }
+    .mgr-cal-cell.is-today .mgr-cal-day-num {
+      background: var(--mgr-cobalt);
+      color: #FFFFFF;
+      border-radius: 999px;
+      padding: 1px 6px;
+    }
+    .mgr-cal-badges {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .mgr-cal-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 5px;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+    .mgr-cal-badge.leads { background: #EFF6FF; color: #1D4ED8; }
+    .mgr-cal-badge.surveys { background: #EEF2FF; color: #4338CA; }
+    .mgr-cal-badge.won { background: #ECFDF5; color: #047857; }
+    .mgr-cal-badge.desks { background: #FFFBEB; color: #B45309; }
+    .mgr-cal-drawer {
+      margin-top: 16px;
+      border: 1px solid var(--mgr-border);
+      border-radius: 12px;
+      background: #F8FAFC;
+      padding: 14px;
+    }
+    .mgr-cal-cat-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 10px 0 12px;
+    }
+    @media (max-width: 680px) {
+      .mgr-cal-cell { min-height: 62px; padding: 4px; }
+      .mgr-cal-badge { font-size: 9.5px; padding: 1px 4px; }
+    }
+
+    /* Donut + Right Legend Layout */
+    .mgr-donut-wrap {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-height: 215px;
+    }
+    @media (max-width: 480px) {
+      .mgr-donut-wrap { flex-direction: column; }
+    }
+    .mgr-donut-canvas-box {
+      position: relative;
+      width: 154px;
+      height: 154px;
+      flex-shrink: 0;
+    }
+    .mgr-donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .mgr-donut-center strong {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--mgr-ink);
+      line-height: 1.1;
+    }
+    .mgr-donut-center span {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--mgr-muted);
+    }
+    .mgr-donut-legend {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .mgr-legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .mgr-legend-row:hover { background: var(--mgr-subtle); }
+    .mgr-legend-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .mgr-legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Top Lead Sources & Recent Activities Lists */
+    .mgr-clean-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mgr-list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 9px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .mgr-list-row:hover { background: var(--mgr-subtle); }
+    .mgr-list-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .mgr-list-badge-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .mgr-list-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--mgr-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mgr-list-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--mgr-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mgr-list-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* Selectable Subtly Color-Coded Pipeline Stage Pills */
+    .mgr-stage-pills-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #F1F5F9;
+    }
+    .mgr-stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 31px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--mgr-border);
+      background: #F8FAFC;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .mgr-stage-pill:hover {
+      border-color: var(--mgr-border-strong);
+      filter: brightness(0.98);
+    }
+    .mgr-stage-pill .pill-cnt {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(15, 23, 42, 0.08);
+      color: inherit;
+    }
+    .mgr-stage-pill.tone-slate { background: #F8FAFC; border-color: #E2E8F0; color: #334155; }
+    .mgr-stage-pill.tone-blue { background: #EFF6FF; border-color: #BFDBFE; color: #1D4ED8; }
+    .mgr-stage-pill.tone-amber { background: #FFFBEB; border-color: #FDE68A; color: #B45309; }
+    .mgr-stage-pill.tone-indigo { background: #EEF2FF; border-color: #C7D2FE; color: #4338CA; }
+    .mgr-stage-pill.tone-emerald { background: #ECFDF5; border-color: #A7F3D0; color: #047857; }
+    .mgr-stage-pill.tone-crimson { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+
+    .mgr-stage-pill.active {
+      background: #0F172A !important;
+      border-color: #0F172A !important;
+      color: #FFFFFF !important;
+    }
+    .mgr-stage-pill.active .pill-cnt {
+      background: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+
+    /* Bulk Direct Field Sales Assignment Bar in Leads Pipeline */
+    .mgr-bulk-sales-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #EFF6FF;
+      border: 1px solid #93C5FD;
+      border-radius: 11px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .mgr-bulk-sales-bar.active {
+      display: flex;
+    }
+
+    /* Semantic Badges */
+    .s-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .s-badge-amber { background: var(--mgr-amber-bg); color: var(--mgr-amber); }
+    .s-badge-crimson { background: var(--mgr-crimson-bg); color: var(--mgr-crimson); }
+    .s-badge-green { background: var(--mgr-emerald-bg); color: var(--mgr-emerald); }
+    .s-badge-slate { background: #F1F5F9; color: #334155; }
+    .s-badge-blue { background: var(--mgr-cobalt-soft); color: var(--mgr-cobalt); }
+    .s-badge-indigo { background: var(--mgr-indigo-bg); color: var(--mgr-indigo); }
+
+    /* Tables — Thicker, Crisp Executive Typography (600/700, tabular-nums) */
+    .mgr-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--mgr-border);
+      border-radius: 12px;
+      background: #FFFFFF;
+    }
+    .mgr-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+    }
+    .mgr-table th {
+      background: var(--mgr-subtle);
+      color: var(--mgr-sub);
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--mgr-border);
+      white-space: nowrap;
+    }
+    .mgr-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #F1F5F9;
+      vertical-align: middle;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #0F172A;
+      font-variant-numeric: tabular-nums;
+    }
+    .mgr-table td strong {
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .mgr-table tr:last-child td { border-bottom: none; }
+    .mgr-table tbody tr:hover { background: #F8FAFC; }
+    .mgr-row-clickable { cursor: pointer; }
+
+    /* Clean Deliverable & Media Action Chips (Pipeline, Drilldowns & Lead Modal) */
+    .mgr-deliv-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 27px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid #BFDBFE;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      font-family: var(--mgr-font-sans);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mgr-deliv-chip:hover { background: #DBEAFE; }
+    .mgr-deliv-chip.quote {
+      border-color: #BFDBFE;
+      background: #EFF6FF;
+      color: #1D4ED8;
+    }
+    .mgr-deliv-chip.design {
+      border-color: #C7D2FE;
+      background: #EEF2FF;
+      color: #4338CA;
+    }
+    .mgr-deliv-chip.video {
+      border-color: #DDD6FE;
+      background: #F5F3FF;
+      color: #5B21B6;
+    }
+    .mgr-deliv-chip.video:hover { background: #EDE9FE; }
+    .mgr-deliv-chip.survey {
+      border-color: #A7F3D0;
+      background: #ECFDF5;
+      color: #047857;
+    }
+    .mgr-deliv-chip.survey:hover { background: #D1FAE5; }
+    .mgr-deliv-chip.reassign {
+      border-color: #FDE68A;
+      background: #FFFBEB;
+      color: #B45309;
+    }
+    .mgr-deliv-chip.reassign:hover { background: #FEF3C7; }
+
+    /* Clean 2-Column Deliverables & Media Grid inside Lead Modal */
+    .mgr-media-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 560px) {
+      .mgr-media-grid-2 { grid-template-columns: 1fr; }
+    }
+    .mgr-media-tile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      color: #0F172A;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 700;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .mgr-media-tile:hover {
+      border-color: #2563EB;
+      background: #F8FAFF;
+    }
+    .mgr-media-tile.video {
+      background: #FAF5FF;
+      border-color: #DDD6FE;
+      color: #5B21B6;
+    }
+    .mgr-media-tile.survey {
+      background: #F0FDF4;
+      border-color: #BBF7D0;
+      color: #065F46;
+    }
+
+    /* Telecaller-Grade Management Import Modal Styles */
+    .mgr-imp-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 3px;
+      margin-bottom: 12px;
+    }
+    .mgr-imp-tab {
+      height: 31px;
+      padding: 0 13px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: var(--mgr-font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mgr-imp-tab.active {
+      background: #FFFFFF;
+      color: #2563EB;
+      border: 1px solid #CBD5E1;
+    }
+    .mgr-imp-stats-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+    @media (max-width: 640px) {
+      .mgr-imp-stats-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .mgr-imp-stat-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .mgr-imp-stat-box span {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #64748B;
+      text-transform: uppercase;
+    }
+    .mgr-imp-stat-box strong {
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .mgr-mapper-box {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .mgr-mapper-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 640px) {
+      .mgr-mapper-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Inputs, Selects & Buttons */
+    .mgr-toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    .mgr-input, .mgr-select, .mgr-textarea {
+      height: 36px;
+      border: 1px solid var(--mgr-border-strong);
+      border-radius: 9px;
+      padding: 0 11px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #FFFFFF;
+      color: var(--mgr-ink);
+      font-family: var(--mgr-font-sans);
+    }
+    .mgr-textarea {
+      height: auto;
+      min-height: 70px;
+      padding: 8px 11px;
+      width: 100%;
+    }
+    .mgr-input:focus, .mgr-select:focus, .mgr-textarea:focus {
+      outline: none;
+      border-color: var(--mgr-cobalt);
+    }
+    .mgr-datetime-pair {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 6px;
+    }
+    .mgr-btn {
+      height: 35px;
+      padding: 0 13px;
+      border-radius: 9px;
+      border: 1px solid var(--mgr-border-strong);
+      background: #FFFFFF;
+      color: var(--mgr-ink);
+      font-family: var(--mgr-font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .mgr-btn:hover { background: var(--mgr-subtle); border-color: #94A3B8; }
+    .mgr-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .mgr-btn-primary {
+      background: var(--mgr-cobalt);
+      border-color: var(--mgr-cobalt);
+      color: #FFFFFF;
+    }
+    .mgr-btn-primary:hover { background: var(--mgr-cobalt-dark); }
+    .mgr-btn-danger {
+      background: var(--mgr-crimson-bg);
+      border-color: #FECACA;
+      color: var(--mgr-crimson);
+    }
+    .mgr-btn-danger:hover { background: #FEE2E2; }
+
+    /* Disqualified Leads Bulk & Single Assignment Bar */
+    .mgr-disq-assign-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 11px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+
+    /* Individual Employee Report Card */
+    .mgr-emp-report-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #F8FAFC;
+      border: 1px solid var(--mgr-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .mgr-print-brand-header {
+      display: none;
+    }
+
+    /* Bottleneck Items */
+    .mgr-bottleneck-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--mgr-border);
+      background: #FFFFFF;
+      margin-bottom: 8px;
+    }
+    .mgr-bottleneck-item[data-drilldown] { cursor: pointer; }
+    .mgr-bottleneck-item[data-drilldown]:hover { border-color: var(--mgr-cobalt); }
+
+    /* Sub-Tabs inside Team & Governance */
+    .mgr-subpills {
+      display: inline-flex;
+      gap: 6px;
+      background: var(--mgr-subtle);
+      border: 1px solid var(--mgr-border);
+      padding: 4px;
+      border-radius: 11px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .mgr-subpill {
+      height: 31px;
+      padding: 0 13px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--mgr-muted);
+      font-family: var(--mgr-font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mgr-subpill.active {
+      background: #FFFFFF;
+      color: var(--mgr-cobalt);
+      border: 1px solid var(--mgr-border);
+    }
+
+    /* Segmented PO Filter Bar & Clickable KPI Active Ring */
+    .mgr-seg-tabs {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 2px;
+      background: #F1F5F9;
+      border: 1px solid var(--mgr-border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .mgr-seg-tab {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--mgr-muted);
+      font-family: var(--mgr-font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .mgr-seg-tab:hover {
+      color: var(--mgr-ink);
+    }
+    .mgr-seg-tab.active {
+      background: #FFFFFF;
+      color: var(--mgr-cobalt);
+      border-color: var(--mgr-border);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    .mgr-seg-cnt {
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      font-weight: 800;
+      opacity: 0.78;
+    }
+    .mgr-stat-card.active-filter {
+      border: 2px solid var(--mgr-cobalt);
+      background: #F8FAFF;
+    }
+    .mgr-btn-spin {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      display: inline-block;
+      animation: mgrSpin 0.65s linear infinite;
+    }
+    @keyframes mgrSpin { to { transform: rotate(360deg); } }
+    @media (max-width: 640px) {
+      .mgr-seg-tabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+    }
+
+    /* Leads Pipeline Pagination & Import Row Highlights */
+    .mgr-pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: #F8FAFC;
+      border: 1px solid var(--mgr-border);
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--mgr-sub);
+    }
+    .mgr-pagination-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mgr-table tbody tr.mgr-row-warn,
+    .mgr-table tbody tr.mgr-row-warn:hover {
+      background: #FFFBEB;
+    }
+    .mgr-table tbody tr.mgr-row-disq,
+    .mgr-table tbody tr.mgr-row-disq:hover {
+      background: #FEF2F2;
+    }
+
+    /* Solid White Modals */
+    .s-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.72);
+      overflow-y: auto;
+      padding: 16px;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .s-modal-backdrop.open { display: flex; }
+    .s-modal-dialog {
+      width: 100%;
+      max-width: 860px;
+      background: #FFFFFF;
+      color: #0F172A;
+      border-radius: 14px;
+      border: 1px solid #E2E8F0;
+      margin: auto;
+      overflow: hidden;
+    }
+    .s-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid #E2E8F0;
+      background: #FFFFFF;
+    }
+    .s-modal-title {
+      font-family: var(--mgr-font-display);
+      font-size: 16.5px;
+      font-weight: 800;
+      margin: 0;
+    }
+    .s-modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      color: #0F172A;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .s-modal-body {
+      padding: 18px;
+      max-height: 76vh;
+      overflow-y: auto;
+      background: #FFFFFF;
+    }
+    .s-modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 18px;
+      border-top: 1px solid #E2E8F0;
+      background: #F8FAFC;
+    }
+    .mgr-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .mgr-topbar { padding: 8px 12px; }
+      .mgr-nav { padding: 0 12px; }
+      .mgr-shell { padding: 14px 12px 36px; }
+      .mgr-brand-divider { display: none; }
+      .mgr-form-grid { grid-template-columns: 1fr; }
+    }
+    .mgr-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    .mgr-field .mgr-input,
+    .mgr-field .mgr-select { width: 100%; }
+
+    /* Toast Notification */
+    .mgr-toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 150;
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 11px 16px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+    }
+    .mgr-toast.show { display: block; }
+
+    /* Print Styles for Executive Summary & Individual Employee Report */
+    @media print {
+      .mgr-topbar, .mgr-nav, .no-print, .s-modal-backdrop { display: none !important; }
+      body { background: #FFFFFF !important; }
+      .mgr-shell { max-width: 100%; padding: 0; }
+      .mgr-panel { display: none !important; }
+      #panel-report { display: block !important; }
+      .mgr-print-brand-header {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 2px solid #0F172A;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+      }
+      .mgr-card, .mgr-stat-card { border: 1px solid #CBD5E1; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Compact Single-Row Topbar with Brand_Logo -->
+  <header class="mgr-topbar">
+    <div class="mgr-brand">
+      <?!= include('Brand_Logo'); ?>
+      <div class="mgr-brand-divider" aria-hidden="true"></div>
+      <span class="mgr-brand-title" id="mgrHeaderTitle">Leads &amp; Performance OS</span>
+      <span class="mgr-role-pill" id="mgrUserBadge">Manager</span>
+    </div>
+    <div class="mgr-top-actions">
+      <span class="mgr-live-pill" title="Silent 25-second Google Sheets synchronization">
+        <span class="mgr-live-dot" id="mgrLiveDot"></span>
+        <span id="mgrSyncStatus">Synced</span>
+      </span>
+      <button type="button" class="mgr-icon-btn primary" id="btnOpenAddLeadTop" title="Add Single Lead">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span>Add Lead</span>
+      </button>
+      <button type="button" class="mgr-icon-btn" id="btnOpenAssignTaskTop" title="Assign Task to Any Team Member">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 11 12 14 22 4"></polyline>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+        </svg>
+        <span class="mgr-hide-mobile">+ Assign Task</span>
+      </button>
+      <button type="button" class="mgr-icon-btn" id="btnOpenImportExportTop" title="Import Leads or Export Reports">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        </svg>
+        <span class="mgr-hide-mobile">Import / Export</span>
+      </button>
+      <button type="button" class="mgr-icon-btn" id="btnPrintReportTop" title="Print Executive Summary">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 6 2 18 2 18 9"></polyline>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+          <rect x="6" y="14" width="12" height="8"></rect>
+        </svg>
+        <span class="mgr-hide-mobile">Report</span>
+      </button>
+      <button type="button" class="mgr-icon-btn" id="btnManualSync" title="Force Sync Now">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Primary Navigation -->
+  <nav class="mgr-nav" id="mgrNavTabs" style="display:flex;align-items:center;justify-content:space-between;">
+    <div style="display:flex;align-items:center;gap:4px;">
+      <button type="button" class="mgr-tab active" data-tab="overview">Dashboard</button>
+    <button type="button" class="mgr-tab" data-tab="pipeline">Leads Pipeline (<span id="navLeadCount">0</span>)</button>
+    <button type="button" class="mgr-tab" data-tab="report">Executive Report</button>
+    <button type="button" class="mgr-tab" data-tab="po_approvals">PO Approvals (<span id="navPoPendingCount">0</span>)</button>
+    <button type="button" class="mgr-tab" data-tab="team">Team &amp; Governance (<span id="navEmpCount">0</span>)</button>
+  </div>
+    <button type="button" class="mgr-btn" id="btnMgrSignOut" title="Sign Out of 12-Hour Session" style="margin-left:auto;color:#DC2626;border-color:#FECACA;background:#FEF2F2;font-weight:700;height:32px;padding:0 12px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:5px;">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+        <polyline points="16 17 21 12 16 7"></polyline>
+        <line x1="21" y1="12" x2="9" y2="12"></line>
+      </svg>
+      Sign Out
+    </button>
+  </nav>
+
+  <main class="mgr-shell">
+
+    <!-- Executive Page Header + Unified IST Time-Horizon Selector -->
+    <div class="mgr-page-header no-print" id="mgrHorizonBar">
+      <div>
+        <h1 class="mgr-page-title" id="mgrPageHeading">Executive Overview</h1>
+        <div class="mgr-page-sub" id="mgrPageSubheading">Phase 1 Lead Management, Field Surveys &amp; Engineering Desks</div>
+      </div>
+      <div class="mgr-horizon-controls">
+        <select class="mgr-select" id="mgrGranularitySelect" aria-label="Period Granularity" style="height:36px;font-weight:700;">
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly" selected>Monthly</option>
+          <option value="yearly">Yearly</option>
+          <option value="all">All Time</option>
+        </select>
+        <div class="mgr-stepper" role="group" aria-label="Period Stepper">
+          <button type="button" class="mgr-step-btn" id="btnPeriodPrev" title="Previous Period">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <span class="mgr-period-label" id="mgrPeriodLabel">November 2026</span>
+          <button type="button" class="mgr-step-btn" id="btnPeriodNext" title="Next Period" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </div>
+        <button type="button" class="mgr-btn" id="btnPeriodReset" style="display:none;height:36px;">Live</button>
+      </div>
+    </div>
+
+    <!-- PANEL 1: PHASE 1 EXECUTIVE OVERVIEW -->
+    <section class="mgr-panel active" id="panel-overview">
+
+      <!-- Row 1: 5 High-Contrast Urgency & Revenue KPI Cards (28px Desktop Typography) -->
+      <div class="mgr-kpi-5" id="mgrKpiGrid"></div>
+
+      <!-- Row 2: 2-Column Visual Row (Lead Pipeline Funnel + Velocity Overview) -->
+      <div class="mgr-grid-2">
+        <div class="mgr-card">
+          <div class="mgr-card-head">
+            <div>
+              <h2 class="mgr-card-title">Lead Pipeline Funnel</h2>
+              <span class="mgr-card-hint" id="mgrFunnelSubtitleHint">All active pipeline leads • Click any stage bar to inspect</span>
+            </div>
+            <button type="button" class="mgr-btn" id="btnOpenActivityCalendar" title="Open IST Operational Activity Calendar">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--mgr-cobalt);">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span>Calendar View</span>
+            </button>
+          </div>
+          <div class="mgr-chart-box">
+            <canvas id="mgrFunnelChart"></canvas>
+          </div>
+        </div>
+
+        <div class="mgr-card">
+          <div class="mgr-card-head">
+            <div>
+              <h2 class="mgr-card-title" id="mgrTrendChartTitle">Pipeline Velocity Overview</h2>
+              <span class="mgr-card-hint">New leads, site surveys &amp; deals won</span>
+            </div>
+          </div>
+          <div class="mgr-chart-box">
+            <canvas id="mgrTrendChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: 3-Column Bento Row (Stage Group Ring, Top Lead Sources, Recent Activities) -->
+      <div class="mgr-grid-3">
+        <div class="mgr-card">
+          <div class="mgr-card-head">
+            <h2 class="mgr-card-title">Leads by Stage Group</h2>
+            <span class="mgr-card-hint">Click group</span>
+          </div>
+          <div class="mgr-donut-wrap">
+            <div class="mgr-donut-canvas-box">
+              <canvas id="mgrStatusDonutChart"></canvas>
+              <div class="mgr-donut-center">
+                <strong class="tabular-nums" id="mgrDonutCenterVal">0</strong>
+                <span>Active</span>
+              </div>
+            </div>
+            <div class="mgr-donut-legend" id="mgrStatusLegend"></div>
+          </div>
+        </div>
+
+        <div class="mgr-card">
+          <div class="mgr-card-head">
+            <h2 class="mgr-card-title">Top Lead Sources</h2>
+            <span class="mgr-card-hint">Intake, Won kW &amp; ₹ Revenue</span>
+          </div>
+          <div class="mgr-clean-list" id="mgrTopSourcesList"></div>
+        </div>
+
+        <div class="mgr-card">
+          <div class="mgr-card-head">
+            <h2 class="mgr-card-title">Recent Activities &amp; Alerts</h2>
+            <button type="button" class="mgr-btn" id="btnViewAllPipeline" style="height:28px;padding:0 9px;font-size:11.5px;">View All</button>
+          </div>
+          <div class="mgr-clean-list" id="mgrRecentActivitiesList"></div>
+        </div>
+      </div>
+
+      <!-- Row 4: Clean Team Performance Scorecards -->
+      <div class="mgr-card">
+        <div class="mgr-card-head">
+          <div>
+            <h2 class="mgr-card-title">Team Performance &amp; Engineering Desks</h2>
+            <span class="mgr-card-hint">Click any row to inspect assigned leads, Closed-Won revenue (₹), or desk deliverables</span>
+          </div>
+          <select class="mgr-select" id="mgrScorecardRoleFilter" style="height:34px;font-size:12.5px;">
+            <option value="all">All Roles &amp; Desks</option>
+            <option value="telecaller">Telecallers</option>
+            <option value="sales">Field Sales</option>
+            <option value="quotation">Quotation Desk</option>
+            <option value="design">3D Design Desk</option>
+            <option value="procurement">Procurement &amp; Inventory</option>
+          </select>
+        </div>
+        <div class="mgr-table-wrap">
+          <table class="mgr-table">
+            <thead>
+              <tr>
+                <th>Team Member</th>
+                <th>Role / Desk</th>
+                <th>Assigned / Queue</th>
+                <th>Period Output</th>
+                <th>Won / Completed</th>
+                <th>Efficiency / SLA</th>
+                <th>Capacity &amp; Won Revenue (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="mgrScorecardsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- PANEL 2: LEADS PIPELINE -->
+    <section class="mgr-panel" id="panel-pipeline">
+      <div class="mgr-card">
+        <div class="mgr-card-head">
+          <div>
+            <h2 class="mgr-card-title">Phase 1 Leads Pipeline</h2>
+            <span class="mgr-card-hint">Select rows for bulk Field Sales assignment, filter by stage pills, or click any lead to inspect deliverables &amp; media</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="mgr-btn mgr-btn-primary" id="btnOpenAddLeadPipeline">+ Add Lead</button>
+            <button type="button" class="mgr-btn" id="btnOpenImportLeadsPipeline">Import / Paste Leads</button>
+            <button type="button" class="mgr-btn" id="btnJumpGovernance" title="Inspect Disqualified &amp; Archived Leads">
+              <span id="mgrArchiveMetaBadge">Archived: 0 • Disqualified: 0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mgr-stage-pills-bar" id="mgrStagePillsBar" role="group" aria-label="Filter Pipeline by Stage"></div>
+
+        <!-- Bulk Direct Field Sales Assignment Bar -->
+        <div class="mgr-bulk-sales-bar" id="mgrPipelineBulkBar">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="s-badge s-badge-blue" id="pipelineSelectedBadge">0 leads selected</span>
+            <span style="font-size:12.5px;font-weight:700;color:#1E3A8A;">Bulk Assign to Field Sales:</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select class="mgr-select" id="mgrBulkSalesSelect" style="min-width:195px;height:34px;">
+              <option value="">-- Select Field Sales --</option>
+            </select>
+            <input type="date" class="mgr-input" id="mgrBulkVisitDate" title="Optional Site Visit Date (IST)" style="height:34px;" />
+            <select class="mgr-select" id="mgrBulkVisitTime" title="Optional Site Visit Time (IST)" style="height:34px;">
+              <option value="">-- Visit Time (Optional) --</option>
+              <option value="09:00 AM">09:00 AM</option>
+              <option value="10:00 AM">10:00 AM</option>
+              <option value="11:00 AM">11:00 AM</option>
+              <option value="12:00 PM">12:00 PM</option>
+              <option value="01:00 PM">01:00 PM</option>
+              <option value="02:00 PM">02:00 PM</option>
+              <option value="03:00 PM">03:00 PM</option>
+              <option value="04:00 PM">04:00 PM</option>
+              <option value="05:00 PM">05:00 PM</option>
+              <option value="06:00 PM">06:00 PM</option>
+              <option value="07:00 PM">07:00 PM</option>
+              <option value="08:00 PM">08:00 PM</option>
+              <option value="09:00 PM">09:00 PM</option>
+            </select>
+            <button type="button" class="mgr-btn mgr-btn-primary" id="btnBulkAssignSales" style="height:34px;">Assign to Field Sales</button>
+            <button type="button" class="mgr-btn" id="btnClearPipelineSelection" style="height:34px;">Clear</button>
+          </div>
+        </div>
+
+        <div class="mgr-toolbar">
+          <input type="search" class="mgr-input" id="mgrLeadSearch" placeholder="Search code, customer, mobile, location..." style="flex:1;min-width:210px;" />
+          <select class="mgr-select" id="mgrFilterStatus"><option value="">All Stages</option></select>
+          <select class="mgr-select" id="mgrFilterOwner"><option value="">All Owners</option></select>
+          <select class="mgr-select" id="mgrFilterSource"><option value="">All Sources</option></select>
+          <select class="mgr-select" id="mgrFilterAlert">
+            <option value="">All Follow-Up Alerts</option>
+            <option value="Overdue">Overdue Only</option>
+            <option value="Due Today">Due Today Only</option>
+          </select>
+          <button type="button" class="mgr-btn" id="btnResetPipelineFilters">Reset</button>
+        </div>
+        <div class="mgr-table-wrap">
+          <table class="mgr-table">
+            <thead>
+              <tr>
+                <th style="width:36px;"><input type="checkbox" id="pipelineSelectAll" title="Select all visible leads" /></th>
+                <th>Lead</th>
+                <th>Customer &amp; Location</th>
+                <th>Capacity / Deal Value</th>
+                <th>Stage</th>
+                <th>Owners (TC / Sales)</th>
+                <th>Follow-Up / Visit</th>
+                <th>Desks &amp; Survey</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="mgrPipelineBody"></tbody>
+          </table>
+        </div>
+        <div class="mgr-pagination-bar" id="mgrPipelinePagination" style="display:none;">
+          <span class="tabular-nums" id="mgrPipelinePageInfo">Showing 0–0 of 0 leads</span>
+          <div class="mgr-pagination-controls">
+            <button type="button" class="mgr-btn" id="btnPipelinePrevPage" style="height:31px;padding:0 11px;">← Prev</button>
+            <span class="tabular-nums" id="mgrPipelinePageIndicator" style="min-width:86px;text-align:center;">Page 1 of 1</span>
+            <button type="button" class="mgr-btn" id="btnPipelineNextPage" style="height:31px;padding:0 11px;">Next →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 3: EXECUTIVE REVIEW REPORT & DEDICATED ROLE INDIVIDUAL REPORTS -->
+    <section class="mgr-panel" id="panel-report">
+      <div class="mgr-card">
+        <!-- Print-Only Brand Header -->
+        <div class="mgr-print-brand-header">
+          <div class="on-light"><?!= include('Brand_Logo'); ?></div>
+          <div style="text-align:right;font-size:12px;color:#334155;">
+            <strong style="font-size:14px;color:#0F172A;">KYPAS Solar Power Private Limited</strong><br/>
+            <span id="mgrPrintMetaStamp">Executive Performance Report • IST</span>
+          </div>
+        </div>
+
+        <div class="mgr-card-head">
+          <div>
+            <h2 class="mgr-card-title" id="mgrReportHeading">KYPAS Solar — Executive Lead Management Report</h2>
+            <div style="font-size:12.5px;font-weight:600;color:#64748B;margin-top:2px;" id="mgrReportSubheading">Generated IST • Synchronized with Period Selector</div>
+          </div>
+          <div class="no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <select class="mgr-select" id="mgrReportEmployeeSelect" aria-label="Select Report Scope" style="height:35px;min-width:240px;">
+              <option value="ALL">All Team Executive Summary</option>
+            </select>
+            <button type="button" class="mgr-btn" id="btnExportReportModal">Export Excel / CSV</button>
+            <button type="button" class="mgr-btn mgr-btn-primary" id="btnPrintSummary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+              </svg>
+              <span id="btnPrintSummaryLabel">Print / Save PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- View A: All Team Executive Summary (3 Role-Specific Performance Tables) -->
+        <div id="mgrTeamReportSection">
+          <div class="mgr-kpi-5" id="mgrReportKpiGrid"></div>
+
+          <h3 style="font-size:14.5px;font-weight:800;margin:18px 0 8px;color:#0F172A;">1. Telecallers Performance <span style="font-size:12px;font-weight:600;color:#64748B;">(Click any row for Telecaller Individual Report)</span></h3>
+          <div class="mgr-table-wrap" style="margin-bottom:18px;">
+            <table class="mgr-table">
+              <thead>
+                <tr>
+                  <th>Telecaller</th>
+                  <th>Assigned Leads</th>
+                  <th>Calls Logged</th>
+                  <th>Connected Calls</th>
+                  <th>Site Visits Scheduled</th>
+                  <th>Conversion %</th>
+                </tr>
+              </thead>
+              <tbody id="mgrReportTelecallersBody"></tbody>
+            </table>
+          </div>
+
+          <h3 style="font-size:14.5px;font-weight:800;margin:18px 0 8px;color:#0F172A;">2. Field Sales Performance <span style="font-size:12px;font-weight:600;color:#64748B;">(Click any row for Field Sales Individual Report)</span></h3>
+          <div class="mgr-table-wrap" style="margin-bottom:18px;">
+            <table class="mgr-table">
+              <thead>
+                <tr>
+                  <th>Field Sales Rep</th>
+                  <th>Owned Leads</th>
+                  <th>Visits / Surveys</th>
+                  <th>Quote &amp; 3D Reqs</th>
+                  <th>Deals Won</th>
+                  <th>Won kW</th>
+                  <th>Closed-Won Revenue (₹)</th>
+                  <th>Advance Collected (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="mgrReportSalesBody"></tbody>
+            </table>
+          </div>
+
+          <h3 style="font-size:14.5px;font-weight:800;margin:18px 0 8px;color:#0F172A;">3. Quotation &amp; 3D Design Performance <span style="font-size:12px;font-weight:600;color:#64748B;">(Click any row for Engineering Desk Report)</span></h3>
+          <div class="mgr-table-wrap" style="margin-bottom:18px;">
+            <table class="mgr-table">
+              <thead>
+                <tr>
+                  <th>Specialist</th>
+                  <th>Engineering Desk</th>
+                  <th>Tasks Received</th>
+                  <th>Open Queue</th>
+                  <th>Deliverables Completed</th>
+                  <th>Avg Turnaround SLA</th>
+                </tr>
+              </thead>
+              <tbody id="mgrReportDesksBody"></tbody>
+            </table>
+          </div>
+
+          <h3 style="font-size:14.5px;font-weight:800;margin:18px 0 8px;color:#0F172A;">Lead Source Performance &amp; Revenue Conversion</h3>
+          <div class="mgr-table-wrap" style="margin-bottom:18px;">
+            <table class="mgr-table">
+              <thead>
+                <tr>
+                  <th>Lead Source</th>
+                  <th>Leads Received</th>
+                  <th>Pipeline kW</th>
+                  <th>Deals Won</th>
+                  <th>Won kW</th>
+                  <th>Won Revenue (₹)</th>
+                  <th>Conversion %</th>
+                </tr>
+              </thead>
+              <tbody id="mgrReportSourceBody"></tbody>
+            </table>
+          </div>
+
+          <h3 style="font-size:14.5px;font-weight:800;margin:18px 0 8px;color:#0F172A;">Operational Bottlenecks &amp; Stage Delays</h3>
+          <div id="mgrReportBottlenecks"></div>
+        </div>
+
+        <!-- View B: Role-Specific Individual Employee Report & Print View -->
+        <div id="mgrIndividualReportSection" style="display:none;">
+          <div id="mgrIndividualReportBody"></div>
+        </div>
+
+        <div style="font-size:11.5px;font-weight:600;color:#64748B;margin-top:16px;">
+          KYPAS Solar Power Private Limited • Phase 1 Leads &amp; Performance OS • All period boundaries computed strictly in Asia/Kolkata (IST).
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 4: TEAM & GOVERNANCE (EMPLOYEES, ASSIGNED TASKS, BACKUP, DISQUALIFIED & ARCHIVED LEADS) -->
+    <section class="mgr-panel" id="panel-team">
+      <div class="mgr-card">
+        <div class="mgr-card-head">
+          <div>
+            <h2 class="mgr-card-title">Team Roster, Tasks &amp; Lead Governance</h2>
+            <div style="font-size:12.5px;font-weight:600;color:#64748B;margin-top:2px;">Manage team members, universal assigned tasks, Drive backups, disqualified inquiries (&lt; ₹500 bill), and archived leads</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span class="s-badge s-badge-slate" id="mgrLastBackupBadge">Auto-Backup: Daily 2:00 AM IST</span>
+            <button type="button" class="mgr-btn" id="btnOpenAssignTaskPanel">+ Assign Task</button>
+            <button type="button" class="mgr-btn" id="btnRunBackupNow">Backup Now</button>
+            <button type="button" class="mgr-btn mgr-btn-primary" id="btnOpenAddEmpPanel">+ Add Team Member</button>
+          </div>
+        </div>
+
+        <div class="mgr-subpills" id="mgrGovernanceSubpills">
+          <button type="button" class="mgr-subpill active" data-subview="roster">Active Roster &amp; URLs (<span id="subCountRoster">0</span>)</button>
+          <button type="button" class="mgr-subpill" data-subview="assigned_tasks">Assigned Tasks (<span id="subCountTasks">0</span>)</button>
+          <button type="button" class="mgr-subpill" data-subview="disqualified">Disqualified Leads (<span id="subCountDisq">0</span>)</button>
+          <button type="button" class="mgr-subpill" data-subview="archived">Archived Leads (<span id="subCountArch">0</span>)</button>
+        </div>
+
+        <!-- Sub-view A: Active Employees & Portal Links -->
+        <div id="subview-roster">
+          <div class="mgr-table-wrap">
+            <table class="mgr-table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Name &amp; Contact</th>
+                  <th>Role / Desk</th>
+                  <th>Assigned Territories</th>
+                  <th>Status</th>
+                  <th>Direct Portal URL</th>
+                  <th>Manage</th>
+                </tr>
+              </thead>
+              <tbody id="mgrEmployeesBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sub-view B: Universal Assigned Tasks Tracker -->
+        <div id="subview-assigned-tasks" style="display:none;">
+          <div class="mgr-toolbar" style="justify-content:space-between;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1;">
+              <input type="search" class="mgr-input" id="mgrTaskSearch" placeholder="Search task title, assignee, lead code..." style="max-width:300px;width:100%;" />
+              <select class="mgr-select" id="mgrTaskAssigneeFilter">
+                <option value="ALL">All Assignees</option>
+              </select>
+              <select class="mgr-select" id="mgrTaskStatusFilter">
+                <option value="OPEN">Open Tasks Only</option>
+                <option value="ALL">All Tasks</option>
+                <option value="COMPLETED">Completed Only</option>
+              </select>
+            </div>
+            <button type="button" class="mgr-btn mgr-btn-primary" id="btnNewAssignedTaskInline">+ Assign New Task</button>
+          </div>
+          <div class="mgr-table-wrap">
+            <table class="mgr-table">
+              <thead>
+                <tr>
+                  <th>Task &amp; Category</th>
+                  <th>Priority</th>
+                  <th>Assigned To</th>
+                  <th>Linked Lead</th>
+                  <th>Due Date (IST)</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="mgrAssignedTasksBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sub-view C: Disqualified Leads -> Assign to Telecaller -->
+        <div id="subview-disqualified" style="display:none;">
+          <div class="mgr-disq-assign-bar">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="s-badge s-badge-blue" id="disqSelectedBadge">0 selected</span>
+              <span style="font-size:12.5px;font-weight:700;color:#1E3A8A;">Assign Disqualified Leads to Telecaller for Re-Qualification:</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select class="mgr-select" id="mgrDisqBulkTelecaller" style="min-width:210px;">
+                <option value="">-- Select Telecaller --</option>
+              </select>
+              <button type="button" class="mgr-btn mgr-btn-primary" id="btnBulkAssignDisq">Assign Selected</button>
+            </div>
+          </div>
+
+          <div class="mgr-toolbar">
+            <input type="search" class="mgr-input" id="mgrDisqSearch" placeholder="Search disqualified customer, mobile, reason, assigned telecaller..." style="max-width:360px;width:100%;" />
+            <select class="mgr-select" id="mgrDisqStatusFilter">
+              <option value="ALL">All Statuses</option>
+              <option value="UNASSIGNED">Unassigned Only</option>
+              <option value="ASSIGNED">Assigned to Telecaller</option>
+              <option value="REQUALIFIED">Re-Qualified</option>
+            </select>
+          </div>
+          <div class="mgr-table-wrap">
+            <table class="mgr-table">
+              <thead>
+                <tr>
+                  <th style="width:36px;"><input type="checkbox" id="disqSelectAll" title="Select all visible" /></th>
+                  <th>Customer &amp; Mobile</th>
+                  <th>Location &amp; Bill</th>
+                  <th>Reason &amp; Notes</th>
+                  <th>Status &amp; Telecaller</th>
+                  <th>Assign / Reassign</th>
+                </tr>
+              </thead>
+              <tbody id="mgrDisqualifiedBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sub-view D: Archived Leads Audit -->
+        <div id="subview-archived" style="display:none;">
+          <div class="mgr-toolbar">
+            <input type="search" class="mgr-input" id="mgrArchSearch" placeholder="Search archived lead code, customer, reason..." style="max-width:340px;width:100%;" />
+          </div>
+          <div class="mgr-table-wrap">
+            <table class="mgr-table">
+              <thead>
+                <tr>
+                  <th>Lead Code</th>
+                  <th>Customer &amp; Location</th>
+                  <th>Capacity / Deal Value</th>
+                  <th>Last Stage</th>
+                  <th>Archive Reason</th>
+                  <th>Archived By / IST</th>
+                </tr>
+              </thead>
+              <tbody id="mgrArchivedBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 5: MANAGER PO APPROVALS & PROCUREMENT OVERSIGHT -->
+    <section class="mgr-panel" id="panel-po_approvals">
+      <div class="mgr-card" style="margin-bottom:14px;">
+        <div class="mgr-card-head">
+          <div>
+            <h2 class="mgr-card-title">Purchase Order Approvals</h2>
+            <div style="font-size:12.5px;font-weight:600;color:#64748B;margin-top:2px;">
+              Inspect A4 Purchase Orders, verify GST &amp; vendor rates, and approve to auto-generate Drive PDFs
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <div class="mgr-seg-tabs" id="mgrPoFilterTabs" role="tablist" aria-label="Filter Purchase Orders">
+              <button type="button" class="mgr-seg-tab active" data-po-filter="Pending Approval">Pending <span class="mgr-seg-cnt" id="mgrPoCntPending">0</span></button>
+              <button type="button" class="mgr-seg-tab" data-po-filter="APPROVED_ISSUED">Approved / Ordered <span class="mgr-seg-cnt" id="mgrPoCntApproved">0</span></button>
+              <button type="button" class="mgr-seg-tab" data-po-filter="Returned">Returned <span class="mgr-seg-cnt" id="mgrPoCntReturned">0</span></button>
+              <button type="button" class="mgr-seg-tab" data-po-filter="Rejected">Rejected <span class="mgr-seg-cnt" id="mgrPoCntRejected">0</span></button>
+              <button type="button" class="mgr-seg-tab" data-po-filter="ALL">All <span class="mgr-seg-cnt" id="mgrPoCntAll">0</span></button>
+            </div>
+            <button type="button" class="mgr-btn" id="btnRefreshMgrPos">↻ Refresh POs</button>
+          </div>
+        </div>
+
+        <div class="mgr-kpi-3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px;">
+          <div class="mgr-stat-card active-filter" id="mgrPoCardPending" data-po-kpi-filter="Pending Approval" role="button" tabindex="0" title="Filter POs awaiting your approval">
+            <div class="mgr-stat-body">
+              <div class="mgr-stat-label">Awaiting Your Approval</div>
+              <div class="mgr-stat-val tabular-nums kpi-val-amber" id="mgrPoKpiPending">0</div>
+              <div class="mgr-stat-sub" style="color:#B45309;">Click to filter pending queue</div>
+            </div>
+          </div>
+          <div class="mgr-stat-card" id="mgrPoCardPendingVal" data-po-kpi-filter="Pending Approval" role="button" tabindex="0" title="Filter POs contributing to pending value">
+            <div class="mgr-stat-body">
+              <div class="mgr-stat-label">Pending Approval Value</div>
+              <div class="mgr-stat-val tabular-nums kpi-val-blue" id="mgrPoKpiPendingVal">₹0</div>
+              <div class="mgr-stat-sub" style="color:#1D4ED8;">Click to inspect pending POs</div>
+            </div>
+          </div>
+          <div class="mgr-stat-card" id="mgrPoCardApproved" data-po-kpi-filter="APPROVED_ISSUED" role="button" tabindex="0" title="Filter Approved, Issued & Received POs">
+            <div class="mgr-stat-body">
+              <div class="mgr-stat-label">Approved / Issued POs</div>
+              <div class="mgr-stat-val tabular-nums kpi-val-green" id="mgrPoKpiApproved">0</div>
+              <div class="mgr-stat-sub" style="color:#059669;">Click to view approved &amp; issued</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mgr-table-wrap">
+          <table class="mgr-table">
+            <thead>
+              <tr>
+                <th>PO Number</th>
+                <th>Vendor &amp; Project</th>
+                <th>Submitted</th>
+                <th style="text-align:right;">Grand Total</th>
+                <th>Status</th>
+                <th>PDF</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="mgrPoApprovalsBody">
+              <tr><td colspan="7" style="text-align:center;color:#64748B;padding:20px;">Open this tab to load Purchase Orders...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: MANAGER PO A4 PREVIEW & APPROVAL GATE -->
+  <div class="s-modal-backdrop" id="mgrPoPreviewModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog" style="max-width:920px;width:100%;">
+      <div class="s-modal-header">
+        <div>
+          <h3 class="s-modal-title" id="mgrPoPreviewTitle">Purchase Order Review</h3>
+          <div style="font-size:12px;color:#64748B;" id="mgrPoPreviewMeta">Loading PO details...</div>
+        </div>
+        <button type="button" class="s-modal-close" data-close-modal="mgrPoPreviewModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body">
+        <div id="mgrPoApprovedBanner" style="display:none;margin-bottom:10px;padding:10px 14px;border:1px solid #86EFAC;background:#ECFDF5;color:#166534;border-radius:10px;font-size:12.5px;font-weight:700;"></div>
+        <iframe id="mgrPoPreviewFrame" title="Purchase Order Preview"
+                style="width:100%;height:58vh;min-height:380px;border:1px solid #E2E8F0;border-radius:10px;background:#FFFFFF;"></iframe>
+        <div id="mgrPoDecisionBar" style="display:none;margin-top:12px;padding:12px;border:1px solid #FDE68A;background:#FFFBEB;border-radius:10px;">
+          <label for="mgrPoDecisionRemarks" style="display:block;font-size:12px;font-weight:700;color:#92400E;margin-bottom:6px;">
+            Approval / Return / Rejection Remarks
+          </label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <input type="text" id="mgrPoDecisionRemarks" class="mgr-input" style="flex:1;min-width:220px;"
+                   placeholder="Optional note for approval, or mandatory reason if returning/rejecting..." />
+            <button type="button" class="mgr-btn mgr-btn-primary" id="btnMgrPoApprove" style="background:#16A34A;border-color:#16A34A;">✓ Approve &amp; Gen PDF</button>
+            <button type="button" class="mgr-btn" id="btnMgrPoReturn">↺ Return to Procurement</button>
+            <button type="button" class="mgr-btn" id="btnMgrPoReject" style="color:#DC2626;border-color:#FCA5A5;">✕ Reject</button>
+          </div>
+        </div>
+      </div>
+      <div class="s-modal-footer" id="mgrPoPreviewFooter">
+        <button type="button" class="mgr-btn" data-close-modal="mgrPoPreviewModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: UNIVERSAL DRILL-DOWN MODAL -->
+
+  <!-- MODAL 1: UNIVERSAL DRILL-DOWN MODAL -->
+  <div class="s-modal-backdrop" id="mgrDrilldownModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog" style="max-width:920px;">
+      <div class="s-modal-header">
+        <div>
+          <h3 class="s-modal-title" id="mgrDrilldownTitle">Metric Breakdown</h3>
+          <div style="font-size:12px;color:#64748B;" id="mgrDrilldownSubtitle">Filtered Phase 1 records</div>
+        </div>
+        <button type="button" class="s-modal-close" data-close-modal="mgrDrilldownModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body" id="mgrDrilldownBody"></div>
+      <div class="s-modal-footer">
+        <button type="button" class="mgr-btn" id="btnDrilldownOpenPipeline">Open Filtered View in Leads Pipeline</button>
+        <button type="button" class="mgr-btn mgr-btn-primary" data-close-modal="mgrDrilldownModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: LEAD INSPECTION, DELIVERABLES & MEDIA 2-COLUMN GRID, REASSIGNMENT & WORKFLOW MODAL -->
+  <div class="s-modal-backdrop" id="mgrLeadModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog">
+      <div class="s-modal-header">
+        <div>
+          <h3 class="s-modal-title" id="mgrLeadModalTitle">Lead Inspection &amp; Ownership</h3>
+          <div style="font-size:12px;color:#64748B;" id="mgrLeadModalMeta"></div>
+        </div>
+        <button type="button" class="s-modal-close" data-close-modal="mgrLeadModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body">
+        <input type="hidden" id="mdlLeadId" />
+
+        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px;margin-bottom:14px;">
+          <div style="font-size:12.5px;font-weight:800;margin-bottom:8px;color:#0F172A;">Lead Ownership Reassignment</div>
+          <div class="mgr-form-grid">
+            <div class="mgr-field">
+              <label for="mdlAssignTc">Assigned Telecaller</label>
+              <select class="mgr-select" id="mdlAssignTc"></select>
+            </div>
+            <div class="mgr-field">
+              <label for="mdlAssignSales">Assigned Field Sales</label>
+              <select class="mgr-select" id="mdlAssignSales"></select>
+            </div>
+          </div>
+          <div style="margin-top:8px;text-align:right;">
+            <button type="button" class="mgr-btn" id="btnSaveReassignOnly">Save Reassignment Only</button>
+          </div>
+        </div>
+
+        <div class="mgr-form-grid">
+          <div class="mgr-field">
+            <label for="mdlLeadStatus">Pipeline Stage</label>
+            <select class="mgr-select" id="mdlLeadStatus"></select>
+          </div>
+          <div class="mgr-field">
+            <label for="mdlLeadKw">System Capacity (kW)</label>
+            <input type="number" step="0.1" class="mgr-input" id="mdlLeadKw" />
+          </div>
+          <div class="mgr-field">
+            <label for="mdlDealValueInr">Closed-Won Deal Value (₹)</label>
+            <input type="number" min="0" step="100" class="mgr-input tabular-nums" id="mdlDealValueInr" placeholder="e.g., 245000" />
+          </div>
+          <div class="mgr-field">
+            <label for="mdlAdvanceAmountInr">Advance Amount Collected (₹)</label>
+            <input type="number" min="0" step="100" class="mgr-input tabular-nums" id="mdlAdvanceAmountInr" placeholder="e.g., 50000" />
+          </div>
+          <div class="mgr-field">
+            <label for="mdlAdvancePaymentMode">Advance Payment Mode</label>
+            <select class="mgr-select" id="mdlAdvancePaymentMode">
+              <option value="">Not Collected / Not Set</option>
+              <option value="UPI / QR">UPI / QR</option>
+              <option value="Bank Transfer (NEFT/RTGS/IMPS)">Bank Transfer (NEFT/RTGS/IMPS)</option>
+              <option value="Cheque">Cheque</option>
+              <option value="Cash">Cash</option>
+              <option value="Credit / Debit Card">Credit / Debit Card</option>
+            </select>
+          </div>
+          <div class="mgr-field">
+            <label for="mdlPaymentMethod">Payment Method</label>
+            <select class="mgr-select" id="mdlPaymentMethod">
+              <option value="">Not Set</option>
+              <option value="Self-Funded">Self-Funded</option>
+              <option value="Loan">Loan (Bank / PM Surya Ghar)</option>
+            </select>
+          </div>
+          <div class="mgr-field">
+            <label for="mdlLoanStatus">Loan / Finance Status</label>
+            <select class="mgr-select" id="mdlLoanStatus">
+              <option value="">Not Applicable</option>
+              <option value="Not Applicable (Self-Funded)">Not Applicable (Self-Funded)</option>
+              <option value="KYC & Electricity Bill Collected">KYC &amp; Electricity Bill Collected</option>
+              <option value="Jansamarth / Bank Login Done">Jansamarth / Bank Login Done</option>
+              <option value="Loan Sanctioned">Loan Sanctioned</option>
+              <option value="First Tranche Disbursed">First Tranche Disbursed</option>
+            </select>
+          </div>
+          <div class="mgr-field">
+            <label for="mdlNextFollowupDate">Next Follow-Up (Date &amp; Time IST)</label>
+            <div class="mgr-datetime-pair">
+              <input type="date" class="mgr-input" id="mdlNextFollowupDate" />
+              <select class="mgr-select" id="mdlNextFollowupTime">
+                <option value="">-- Time --</option>
+                <option value="09:00 AM">09:00 AM</option>
+                <option value="10:00 AM">10:00 AM</option>
+                <option value="11:00 AM">11:00 AM</option>
+                <option value="12:00 PM">12:00 PM</option>
+                <option value="01:00 PM">01:00 PM</option>
+                <option value="02:00 PM">02:00 PM</option>
+                <option value="03:00 PM">03:00 PM</option>
+                <option value="04:00 PM">04:00 PM</option>
+                <option value="05:00 PM">05:00 PM</option>
+                <option value="06:00 PM">06:00 PM</option>
+                <option value="07:00 PM">07:00 PM</option>
+                <option value="08:00 PM">08:00 PM</option>
+                <option value="09:00 PM">09:00 PM</option>
+                <option value="__custom__">Custom Time...</option>
+              </select>
+            </div>
+            <input type="time" class="mgr-input" id="mdlNextFollowupCustom" style="display:none;margin-top:6px;" />
+          </div>
+          <div class="mgr-field" style="grid-column:1 / -1;">
+            <label for="mdlSiteVisitDate">Site Visit Scheduled (Date &amp; Time IST)</label>
+            <div class="mgr-datetime-pair" style="max-width:410px;">
+              <input type="date" class="mgr-input" id="mdlSiteVisitDate" />
+              <select class="mgr-select" id="mdlSiteVisitTime">
+                <option value="">-- Time --</option>
+                <option value="09:00 AM">09:00 AM</option>
+                <option value="10:00 AM">10:00 AM</option>
+                <option value="11:00 AM">11:00 AM</option>
+                <option value="12:00 PM">12:00 PM</option>
+                <option value="01:00 PM">01:00 PM</option>
+                <option value="02:00 PM">02:00 PM</option>
+                <option value="03:00 PM">03:00 PM</option>
+                <option value="04:00 PM">04:00 PM</option>
+                <option value="05:00 PM">05:00 PM</option>
+                <option value="06:00 PM">06:00 PM</option>
+                <option value="07:00 PM">07:00 PM</option>
+                <option value="08:00 PM">08:00 PM</option>
+                <option value="09:00 PM">09:00 PM</option>
+                <option value="__custom__">Custom Time...</option>
+              </select>
+            </div>
+            <input type="time" class="mgr-input" id="mdlSiteVisitCustom" style="display:none;margin-top:6px;max-width:200px;" />
+          </div>
+        </div>
+
+        <div style="margin-top:12px;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;">
+          <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">Dispatch Engineering Desk Tasks</div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="mdlDispatchQuote" value="Quotation" />
+              <span>Dispatch to <strong>Quotation Desk</strong></span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="mdlDispatchDesign" value="3D Design" />
+              <span>Dispatch to <strong>3D Design Desk</strong></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="mgr-field" style="margin-top:12px;">
+          <label for="mdlRemarks">Executive Remarks / Audit Note</label>
+          <textarea class="mgr-textarea" id="mdlRemarks" placeholder="Add stage override note or instructions for engineering desks..."></textarea>
+        </div>
+
+        <!-- Populated dynamically with Deal summary, 2-Column Deliverables & Media Grid, Survey specs & Interaction Trail -->
+        <div id="mgrLeadExtraContext" style="margin-top:14px;font-size:12.5px;color:#334155;"></div>
+
+        <div style="margin-top:16px;padding-top:12px;border-top:1px solid #E2E8F0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" class="mgr-input" id="mdlArchiveReason" placeholder="Reason to archive lead (e.g., Duplicate / Out of territory)" style="flex:1;min-width:200px;" />
+          <button type="button" class="mgr-btn mgr-btn-danger" id="btnArchiveLeadConfirm">Archive Lead</button>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="mgr-btn" data-close-modal="mgrLeadModal">Cancel</button>
+        <button type="button" class="mgr-btn mgr-btn-primary" id="btnSaveLeadWorkflow">Save Stage &amp; Workflow</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ADD / EDIT TEAM MEMBER MODAL -->
+  <div class="s-modal-backdrop" id="mgrEmpModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog" style="max-width:540px;">
+      <div class="s-modal-header">
+        <h3 class="s-modal-title" id="mgrEmpModalTitle">Add Team Member</h3>
+        <button type="button" class="s-modal-close" data-close-modal="mgrEmpModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body">
+        <input type="hidden" id="empEditId" />
+        <div class="mgr-form-grid">
+          <div class="mgr-field">
+            <label for="empFullName">Full Name *</label>
+            <input type="text" class="mgr-input" id="empFullName" placeholder="e.g., Karthik Rao" />
+          </div>
+          <div class="mgr-field">
+            <label for="empCode">Employee Code (Auto if blank)</label>
+            <input type="text" class="mgr-input" id="empCode" placeholder="e.g., EMP-008" />
+          </div>
+          <div class="mgr-field">
+            <label for="empRole">Portal Role / Desk *</label>
+            <select class="mgr-select" id="empRole">
+              <option value="telecaller">Telecaller</option>
+              <option value="sales">Field Sales</option>
+              <option value="quotation">Quotation Desk</option>
+              <option value="design">3D Design Desk</option>
+              <option value="procurement">Procurement &amp; Inventory</option>
+              <option value="manager">Manager</option>
+            </select>
+          </div>
+          <div class="mgr-field">
+            <label for="empMobile">Mobile Number</label>
+            <input type="text" class="mgr-input" id="empMobile" placeholder="10-digit mobile" />
+          </div>
+          <div class="mgr-field">
+            <label for="empEmail">Email Address</label>
+            <input type="email" class="mgr-input" id="empEmail" placeholder="name@kypas.in" />
+          </div>
+          <div class="mgr-field">
+            <label for="empTerritories">Assigned Territories</label>
+            <input type="text" class="mgr-input" id="empTerritories" placeholder="Secunderabad, Kompally, Medchal" />
+          </div>
+          <div class="mgr-field" style="grid-column:1 / -1;">
+            <label for="empPin">4–6 Digit Login PIN <span id="empPinLabelHint" style="font-weight:600;color:#64748B;">(Optional — employee can also set on first login)</span></label>
+            <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" class="mgr-input tabular-nums" id="empPin" placeholder="Enter 4–6 numeric digits to set or reset PIN" autocomplete="new-password" />
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;">
+            <input type="checkbox" id="empIsActive" checked />
+            <span>Active Portal Access Enabled</span>
+          </label>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="mgr-btn" data-close-modal="mgrEmpModal">Cancel</button>
+        <button type="button" class="mgr-btn mgr-btn-primary" id="btnSaveEmployee">Save Employee</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: EXECUTIVE DATA EXPORT MODAL -->
+  <div class="s-modal-backdrop" id="mgrExportModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog" style="max-width:520px;">
+      <div class="s-modal-header">
+        <div>
+          <h3 class="s-modal-title">Export Phase 1 Data</h3>
+          <div style="font-size:12px;color:#64748B;">Download clean Excel (.xlsx), CSV, or Printable Executive Summary</div>
+        </div>
+        <button type="button" class="s-modal-close" data-close-modal="mgrExportModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body">
+        <div class="mgr-field" style="margin-bottom:12px;">
+          <label for="exportDatasetSelect">Select Dataset to Export</label>
+          <select class="mgr-select" id="exportDatasetSelect" style="width:100%;height:38px;">
+            <option value="filtered_leads">Current Filtered Leads Pipeline</option>
+            <option value="all_leads">All Active Pipeline Leads</option>
+            <option value="period_summary">Executive Period Report &amp; Team Scorecards</option>
+            <option value="site_surveys">Completed Technical Site Surveys</option>
+            <option value="desk_handovers">Quotation Desk &amp; 3D Design Desk Deliverables</option>
+            <option value="disqualified_archived">Disqualified &amp; Archived Leads Audit</option>
+          </select>
+        </div>
+        <div id="exportPreviewMeta" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;padding:10px 12px;font-size:12.5px;color:#334155;">
+          Ready to export IST-stamped records.
+        </div>
+      </div>
+      <div class="s-modal-footer" style="justify-content:space-between;flex-wrap:wrap;">
+        <button type="button" class="mgr-btn" id="btnExportPrintSummary">Print Summary</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="mgr-btn" id="btnExportCsv">Download CSV</button>
+          <button type="button" class="mgr-btn mgr-btn-primary" id="btnExportExcel">Download Excel (.xlsx)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: OPERATIONAL ACTIVITY CALENDAR MODAL (IST) -->
+  <div class="s-modal-backdrop" id="mgrActivityCalendarModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog" style="max-width:960px;">
+      <div class="s-modal-header" style="flex-wrap:wrap;gap:10px;">
+        <div>
+          <h3 class="s-modal-title">Operational Activity Calendar (IST)</h3>
+          <div style="font-size:12px;color:#64748B;">Daily Leads Added, Site Surveys Done, Deals Won &amp; Quotations / 3D Designs Prepared</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="mgr-stepper" role="group" aria-label="Calendar Month Navigation">
+            <button type="button" class="mgr-step-btn" id="btnCalPrevMonth" title="Previous Month">&lt;</button>
+            <span class="mgr-period-label" id="mgrCalMonthLabel">November 2026</span>
+            <button type="button" class="mgr-step-btn" id="btnCalNextMonth" title="Next Month">&gt;</button>
+          </div>
+          <button type="button" class="mgr-btn" id="btnCalToday" style="height:34px;">Today</button>
+          <button type="button" class="s-modal-close" data-close-modal="mgrActivityCalendarModal" aria-label="Close">&times;</button>
+        </div>
+      </div>
+      <div class="s-modal-body">
+        <div class="mgr-cal-grid-head">
+          <div class="mgr-cal-dow">Mon</div>
+          <div class="mgr-cal-dow">Tue</div>
+          <div class="mgr-cal-dow">Wed</div>
+          <div class="mgr-cal-dow">Thu</div>
+          <div class="mgr-cal-dow">Fri</div>
+          <div class="mgr-cal-dow">Sat</div>
+          <div class="mgr-cal-dow">Sun</div>
+        </div>
+        <div class="mgr-cal-grid" id="mgrCalGridBody"></div>
+
+        <div class="mgr-cal-drawer" id="mgrCalDayDrawer" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:14.5px;color:#0F172A;" id="mgrCalSelectedDateTitle">Selected Date</strong>
+            <span style="font-size:12px;font-weight:700;color:#64748B;" id="mgrCalSelectedDateSummary"></span>
+          </div>
+          <div class="mgr-cal-cat-pills" id="mgrCalCatPills"></div>
+          <div class="mgr-table-wrap">
+            <table class="mgr-table">
+              <thead>
+                <tr>
+                  <th>Activity</th>
+                  <th>Lead</th>
+                  <th>Customer</th>
+                  <th>Capacity</th>
+                  <th>Owner / Specialist</th>
+                  <th>Status / Deal</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="mgrCalRecordsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="mgr-btn mgr-btn-primary" data-close-modal="mgrActivityCalendarModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: ENGINEERING DESK TASK REASSIGN / REVISION MODAL -->
+  <div class="s-modal-backdrop" id="mgrTaskReassignModal" role="dialog" aria-modal="true" style="z-index:115;">
+    <div class="s-modal-dialog" style="max-width:500px;">
+      <div class="s-modal-header">
+        <div>
+          <h3 class="s-modal-title">Reassign / Request Revision</h3>
+          <div style="font-size:12px;color:#64748B;" id="mgrTaskReassignMeta">Send deliverable back to Engineering Desk</div>
+        </div>
+        <button type="button" class="s-modal-close" data-close-modal="mgrTaskReassignModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body">
+        <input type="hidden" id="mdlReassignTaskId" />
+        <div class="mgr-field">
+          <label for="mdlReassignTaskRemarks">Revision Instructions for Specialist *</label>
+          <textarea class="mgr-textarea" id="mdlReassignTaskRemarks" rows="4" placeholder="Specify required changes (e.g., update panel layout, revise inverter capacity, re-render 3D walkthrough)..."></textarea>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="mgr-btn" data-close-modal="mgrTaskReassignModal">Cancel</button>
+        <button type="button" class="mgr-btn mgr-btn-primary" id="btnConfirmTaskReassign">Send Revision Request</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: + ADD SINGLE LEAD MODAL -->
+  <div class="s-modal-backdrop" id="mgrAddLeadModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog" style="max-width:640px;">
+      <div class="s-modal-header">
+        <div>
+          <h3 class="s-modal-title">Add New Solar Lead</h3>
+          <div style="font-size:12px;color:#64748B;">Inquiries with monthly bill &lt; ₹500 are automatically routed to Disqualified Leads</div>
+        </div>
+        <button type="button" class="s-modal-close" data-close-modal="mgrAddLeadModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body">
+        <div class="mgr-form-grid">
+          <div class="mgr-field">
+            <label for="addLeadName">Customer Name *</label>
+            <input type="text" class="mgr-input" id="addLeadName" placeholder="e.g., Srinivas Reddy" />
+          </div>
+          <div class="mgr-field">
+            <label for="addLeadMobile">Mobile Number *</label>
+            <input type="tel" class="mgr-input" id="addLeadMobile" placeholder="10-digit mobile number" />
+          </div>
+          <div class="mgr-field">
+            <label for="addLeadLocation">Location / Area</label>
+            <input type="text" class="mgr-input" id="addLeadLocation" placeholder="e.g., Kompally, Secunderabad" />
+          </div>
+          <div class="mgr-field">
+            <label for="addLeadSource">Lead Source</label>
+            <select class="mgr-select" id="addLeadSource">
+              <option value="Direct">Direct</option>
+              <option value="Meta / Facebook Ads">Meta / Facebook Ads</option>
+              <option value="Google Ads">Google Ads</option>
+              <option value="Website">Website</option>
+              <option value="Referral">Referral</option>
+              <option value="Walk-in">Walk-in</option>
+              <option value="Channel Partner">Channel Partner</option>
+            </select>
+          </div>
+          <div class="mgr-field">
+            <label for="addLeadBill">Monthly Electricity Bill (₹)</label>
+            <input type="number" min="0" step="100" class="mgr-input tabular-nums" id="addLeadBill" placeholder="e.g., 4500" />
+            <div id="addLeadBillHint" style="font-size:11.5px;font-weight:700;color:#64748B;margin-top:3px;">Minimum ₹500 bill required for active pipeline</div>
+          </div>
+          <div class="mgr-field">
+            <label for="addLeadKw">Estimated Capacity (kW)</label>
+            <input type="number" min="0" step="0.5" class="mgr-input tabular-nums" id="addLeadKw" placeholder="e.g., 5" />
+          </div>
+          <div class="mgr-field">
+            <label for="addLeadTelecaller">Assign to Telecaller</label>
+            <select class="mgr-select" id="addLeadTelecaller">
+              <option value="">-- Unassigned / Auto --</option>
+            </select>
+          </div>
+          <div class="mgr-field">
+            <label for="addLeadSales">Assign to Field Sales (Optional)</label>
+            <select class="mgr-select" id="addLeadSales">
+              <option value="">-- Unassigned --</option>
+            </select>
+          </div>
+          <div class="mgr-field" id="addLeadVisitWrap" style="display:none;grid-column:1 / -1;">
+            <label for="addLeadVisitDate">Site Visit Date &amp; Time (IST — Optional)</label>
+            <div class="mgr-datetime-pair" style="max-width:410px;">
+              <input type="date" class="mgr-input" id="addLeadVisitDate" />
+              <select class="mgr-select" id="addLeadVisitTime">
+                <option value="">-- Visit Time (Optional) --</option>
+                <option value="09:00 AM">09:00 AM</option>
+                <option value="10:00 AM">10:00 AM</option>
+                <option value="11:00 AM">11:00 AM</option>
+                <option value="12:00 PM">12:00 PM</option>
+                <option value="01:00 PM">01:00 PM</option>
+                <option value="02:00 PM">02:00 PM</option>
+                <option value="03:00 PM">03:00 PM</option>
+                <option value="04:00 PM">04:00 PM</option>
+                <option value="05:00 PM">05:00 PM</option>
+                <option value="06:00 PM">06:00 PM</option>
+                <option value="07:00 PM">07:00 PM</option>
+                <option value="08:00 PM">08:00 PM</option>
+                <option value="09:00 PM">09:00 PM</option>
+              </select>
+            </div>
+          </div>
+          <div class="mgr-field" style="grid-column:1 / -1;">
+            <label for="addLeadAddress">Site Address</label>
+            <input type="text" class="mgr-input" id="addLeadAddress" placeholder="House/Plot No., Landmark" />
+          </div>
+        </div>
+        <div class="mgr-field" style="margin-top:12px;">
+          <label for="addLeadRequirements">Solar Requirements / Notes</label>
+          <textarea class="mgr-textarea" id="addLeadRequirements" rows="2" placeholder="On-grid / Hybrid, roof type, or caller notes..."></textarea>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="mgr-btn" data-close-modal="mgrAddLeadModal">Cancel</button>
+        <button type="button" class="mgr-btn mgr-btn-primary" id="btnSubmitAddLead">Create Lead</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 8: TELECALLER-GRADE MANAGEMENT IMPORT OR COPY-PASTE LEADS MODAL -->
+  <div class="s-modal-backdrop" id="mgrImportLeadsModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog" style="max-width:860px;">
+      <div class="s-modal-header">
+        <div>
+          <h3 class="s-modal-title">Import or Copy-Paste Leads</h3>
+          <div style="font-size:12px;color:#64748B;">Upload Excel/CSV or paste spreadsheet rows, map fields, validate &lt; ₹500 bills, and route to Telecaller or Field Sales</div>
+        </div>
+        <button type="button" class="s-modal-close" data-close-modal="mgrImportLeadsModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body">
+        <!-- Source Mode Tabs & Toolbar -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div class="mgr-imp-tabs" id="mgrImportModeTabs" style="margin-bottom:0;">
+            <button type="button" class="mgr-imp-tab active" data-imp-mode="file">Upload Excel / CSV</button>
+            <button type="button" class="mgr-imp-tab" data-imp-mode="paste">Copy &amp; Paste Rows</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="mgr-btn" id="btnToggleImportMapper" style="height:32px;font-size:12px;">Map Fields</button>
+            <button type="button" class="mgr-btn" id="btnDownloadSampleImportCsv" style="height:32px;font-size:12px;">Sample CSV</button>
+          </div>
+        </div>
+
+        <!-- Mode A: File Upload -->
+        <div id="mgrImportFilePane" style="margin-bottom:12px;">
+          <div class="mgr-field">
+            <label for="importLeadsFileInput">Select Spreadsheet (.xlsx, .xls, .csv)</label>
+            <input type="file" class="mgr-input" id="importLeadsFileInput" accept=".xlsx,.xls,.csv" style="padding-top:6px;" />
+          </div>
+        </div>
+
+        <!-- Mode B: Copy & Paste Rows -->
+        <div id="mgrImportPastePane" style="display:none;margin-bottom:12px;">
+          <div class="mgr-field">
+            <label for="importLeadsPasteArea">Paste Tab or Comma-Separated Rows (with or without headers)</label>
+            <textarea class="mgr-textarea" id="importLeadsPasteArea" rows="5" placeholder="Customer Name&#9;Mobile Number&#9;Location&#9;Monthly Bill&#9;Capacity kW&#9;Lead Source&#10;Ramesh Kumar&#9;9848012345&#9;Kompally&#9;4800&#9;5&#9;Meta Ads&#10;Anitha Devi&#9;9849054321&#9;Alwal&#9;350&#9;2&#9;Direct"></textarea>
+          </div>
+        </div>
+
+        <!-- Interactive Column Mapper (Collapsible) -->
+        <div class="mgr-mapper-box" id="mgrImportMapperBox" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="font-size:12.5px;color:#0F172A;">Column Field Mapping (Auto-detected from headers or column position)</strong>
+            <button type="button" class="mgr-btn" id="btnAutoDetectImportMap" style="height:28px;padding:0 9px;font-size:11.5px;">Auto-Detect</button>
+          </div>
+          <div class="mgr-mapper-grid">
+            <div class="mgr-field">
+              <label for="mapColName">Customer Name *</label>
+              <select class="mgr-select mgr-col-map-sel" id="mapColName"></select>
+            </div>
+            <div class="mgr-field">
+              <label for="mapColMobile">Mobile Number *</label>
+              <select class="mgr-select mgr-col-map-sel" id="mapColMobile"></select>
+            </div>
+            <div class="mgr-field">
+              <label for="mapColLocation">Location / Area</label>
+              <select class="mgr-select mgr-col-map-sel" id="mapColLocation"></select>
+            </div>
+            <div class="mgr-field">
+              <label for="mapColBill">Monthly Electricity Bill (₹)</label>
+              <select class="mgr-select mgr-col-map-sel" id="mapColBill"></select>
+            </div>
+            <div class="mgr-field">
+              <label for="mapColKw">System Capacity (kW)</label>
+              <select class="mgr-select mgr-col-map-sel" id="mapColKw"></select>
+            </div>
+            <div class="mgr-field">
+              <label for="mapColSource">Lead Source</label>
+              <select class="mgr-select mgr-col-map-sel" id="mapColSource"></select>
+            </div>
+            <div class="mgr-field">
+              <label for="mapColAddress">Site Address</label>
+              <select class="mgr-select mgr-col-map-sel" id="mapColAddress"></select>
+            </div>
+            <div class="mgr-field" style="grid-column:span 2;">
+              <label for="mapColNotes">Requirements / Notes</label>
+              <select class="mgr-select mgr-col-map-sel" id="mapColNotes"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Manager Assignment Routing Controls -->
+        <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px;margin-bottom:12px;">
+          <div style="font-size:12px;font-weight:800;color:#0F172A;margin-bottom:8px;">Assignment Routing for Imported Leads</div>
+          <div class="mgr-form-grid">
+            <div class="mgr-field">
+              <label for="importAssignModeSelect">Route Imported Leads To</label>
+              <select class="mgr-select" id="importAssignModeSelect">
+                <option value="unassigned">Leave Unassigned (General Queue)</option>
+                <option value="telecaller">Assign to Telecaller</option>
+                <option value="sales">Assign Directly to Field Sales</option>
+              </select>
+            </div>
+
+            <div class="mgr-field" id="importTelecallerFieldWrap" style="display:none;">
+              <label for="importLeadsTelecaller">Select Telecaller *</label>
+              <select class="mgr-select" id="importLeadsTelecaller">
+                <option value="">-- Select Telecaller --</option>
+              </select>
+            </div>
+
+            <div class="mgr-field" id="importSalesFieldWrap" style="display:none;">
+              <label for="importLeadsSales">Select Field Sales Executive *</label>
+              <select class="mgr-select" id="importLeadsSales">
+                <option value="">-- Select Field Sales --</option>
+              </select>
+            </div>
+
+            <div class="mgr-field" id="importVisitScheduleWrap" style="display:none;grid-column:1 / -1;">
+              <label for="importVisitDate">Optional Site Visit Date &amp; Time (IST)</label>
+              <div class="mgr-datetime-pair" style="max-width:420px;">
+                <input type="date" class="mgr-input" id="importVisitDate" />
+                <select class="mgr-select" id="importVisitTime">
+                  <option value="">-- No Visit Time (Direct Owned) --</option>
+                  <option value="09:00 AM">09:00 AM</option>
+                  <option value="10:00 AM">10:00 AM</option>
+                  <option value="11:00 AM">11:00 AM</option>
+                  <option value="12:00 PM">12:00 PM</option>
+                  <option value="01:00 PM">01:00 PM</option>
+                  <option value="02:00 PM">02:00 PM</option>
+                  <option value="03:00 PM">03:00 PM</option>
+                  <option value="04:00 PM">04:00 PM</option>
+                  <option value="05:00 PM">05:00 PM</option>
+                  <option value="06:00 PM">06:00 PM</option>
+                  <option value="07:00 PM">07:00 PM</option>
+                  <option value="08:00 PM">08:00 PM</option>
+                  <option value="09:00 PM">09:00 PM</option>
+                </select>
+              </div>
+              <div style="font-size:11px;color:#64748B;margin-top:3px;">Leave visit date blank to assign directly to Field Sales without a scheduled visit slot.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4-Metric Validation Summary Bar -->
+        <div class="mgr-imp-stats-4">
+          <div class="mgr-imp-stat-box">
+            <span>Total Rows</span>
+            <strong id="impStatTotal" class="sem-slate">0</strong>
+          </div>
+          <div class="mgr-imp-stat-box">
+            <span>Ready to Import</span>
+            <strong id="impStatReady" class="sem-emerald">0</strong>
+          </div>
+          <div class="mgr-imp-stat-box">
+            <span>To Disqualified (&lt; ₹500)</span>
+            <strong id="impStatDisq" class="sem-amber">0</strong>
+          </div>
+          <div class="mgr-imp-stat-box">
+            <span>Duplicates / Invalid</span>
+            <strong id="impStatSkipped" class="sem-crimson">0</strong>
+          </div>
+        </div>
+
+       <!-- Mixed-Text / Non-Numeric Electricity Bill Alert Banner -->
+        <div id="mgrImportNonNumericAlert" style="display:none;padding:10px 12px;margin-bottom:10px;background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;border-radius:9px;font-size:12px;font-weight:700;">
+          Some rows contain text combined with numbers or non-numeric electricity bills (highlighted in yellow). Tick <strong>Import</strong> to include a row in active leads, or untick it to skip/disqualify.
+        </div>
+
+        <!-- Row-by-Row Validation Preview Table -->
+        <div id="importLeadsPreviewBox" class="mgr-table-wrap" style="max-height:230px;overflow-y:auto;">
+          <div style="padding:14px;font-size:12.5px;color:#64748B;text-align:center;">
+            Upload an Excel/CSV file or paste rows above to preview row-by-row validation.
+          </div>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="mgr-btn" data-close-modal="mgrImportLeadsModal">Cancel</button>
+        <button type="button" class="mgr-btn mgr-btn-primary" id="btnSubmitImportLeads" disabled>Import Leads</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 9: UNIFIED IMPORT / EXPORT CHOOSER MODAL -->
+  <div class="s-modal-backdrop" id="mgrImportExportChooserModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog" style="max-width:460px;">
+      <div class="s-modal-header">
+        <div>
+          <h3 class="s-modal-title">Import / Export Center</h3>
+          <div style="font-size:12px;color:#64748B;">Bulk import leads or export Phase 1 spreadsheets &amp; reports</div>
+        </div>
+        <button type="button" class="s-modal-close" data-close-modal="mgrImportExportChooserModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <button type="button" class="mgr-btn mgr-btn-primary" id="btnChooserGoImport" style="height:46px;justify-content:space-between;padding:0 16px;font-size:13.5px;">
+          <span>⬆ Import or Copy-Paste Bulk Leads</span>
+          <span>→</span>
+        </button>
+        <button type="button" class="mgr-btn" id="btnChooserGoExport" style="height:46px;justify-content:space-between;padding:0 16px;font-size:13.5px;">
+          <span>⬇ Export Excel (.xlsx) / CSV / Report</span>
+          <span>→</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 10: MINIMAL 5-FIELD + ASSIGN TASK MODAL -->
+  <div class="s-modal-backdrop" id="mgrAssignTaskModal" role="dialog" aria-modal="true">
+    <div class="s-modal-dialog" style="max-width:520px;">
+      <div class="s-modal-header">
+        <div>
+          <h3 class="s-modal-title">Assign Task to Team Member</h3>
+          <div style="font-size:12px;color:#64748B;">Creates an actionable task in Assigned_Tasks &amp; sends an email alert</div>
+        </div>
+        <button type="button" class="s-modal-close" data-close-modal="mgrAssignTaskModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="s-modal-body">
+        <div class="mgr-form-grid">
+          <div class="mgr-field" style="grid-column:1 / -1;">
+            <label for="assignTaskTitle">Task Name *</label>
+            <input type="text" class="mgr-input" id="assignTaskTitle" placeholder="e.g., Follow up with customer on net-metering subsidy documents" />
+          </div>
+          <div class="mgr-field">
+            <label for="assignTaskAssignee">Assign To (Team Member) *</label>
+            <select class="mgr-select" id="assignTaskAssignee">
+              <option value="">-- Select Team Member --</option>
+            </select>
+          </div>
+          <div class="mgr-field">
+            <label for="assignTaskPriority">Priority</label>
+            <select class="mgr-select" id="assignTaskPriority">
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+              <option value="Urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="mgr-field" style="grid-column:1 / -1;">
+            <label for="assignTaskDueDate">Due Date &amp; Time (IST — Optional)</label>
+            <div class="mgr-datetime-pair">
+              <input type="date" class="mgr-input" id="assignTaskDueDate" />
+              <select class="mgr-select" id="assignTaskDueTime">
+                <option value="">-- Time (Optional) --</option>
+                <option value="09:00 AM">09:00 AM</option>
+                <option value="10:00 AM">10:00 AM</option>
+                <option value="11:00 AM">11:00 AM</option>
+                <option value="12:00 PM">12:00 PM</option>
+                <option value="01:00 PM">01:00 PM</option>
+                <option value="02:00 PM">02:00 PM</option>
+                <option value="03:00 PM">03:00 PM</option>
+                <option value="04:00 PM">04:00 PM</option>
+                <option value="05:00 PM">05:00 PM</option>
+                <option value="06:00 PM">06:00 PM</option>
+                <option value="07:00 PM">07:00 PM</option>
+                <option value="08:00 PM">08:00 PM</option>
+                <option value="09:00 PM">09:00 PM</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="mgr-field" style="margin-top:12px;">
+          <label for="assignTaskRemarks">Instructions / Notes (Optional)</label>
+          <textarea class="mgr-textarea" id="assignTaskRemarks" rows="3" placeholder="Add context, customer details, or expected deliverable..."></textarea>
+        </div>
+      </div>
+      <div class="s-modal-footer">
+        <button type="button" class="mgr-btn" data-close-modal="mgrAssignTaskModal">Cancel</button>
+        <button type="button" class="mgr-btn mgr-btn-primary" id="btnSubmitAssignTask">Assign Task</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mgr-toast" id="mgrToast"></div>
+
+  <script>window.__KYPAS_INIT__ = <?!= INIT_JSON ?> || {};</script>
+  <script>
+    (function () {
+      function loadScriptWithFallback(urls, idx) {
+        if (!urls || idx >= urls.length) return;
+        var s = document.createElement('script');
+        s.src = urls[idx];
+        s.async = true;
+        s.onerror = function () {
+          loadScriptWithFallback(urls, idx + 1);
+        };
+        document.head.appendChild(s);
+      }
+
+      loadScriptWithFallback(
+        [
+          'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js',
+          'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+        ],
+        0
+      );
+    })();
+  </script>
+  <?!= include('Vendor_Charts'); ?>
+  <?!= include('JS_Manager'); ?>
+</body>
+</html>

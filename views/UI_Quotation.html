@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Leads &amp; Performance OS — Quotation Desk</title>
+  <?!= include('Shared_Styles'); ?>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', sans-serif;
+      background: #F3F6FA;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .qd-wrap { max-width: 1140px; margin: 0 auto; padding: 16px; }
+    .qd-topbar {
+      background: #0F172A; color: #FFFFFF; border-radius: 12px;
+      padding: 11px 16px; display: flex; align-items: center; flex-wrap: wrap;
+      justify-content: space-between; gap: 10px 12px; margin-bottom: 14px;
+    }
+    .qd-brand { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
+    .qd-brand > :first-child { flex-shrink: 0; }
+    .qd-brand-divider { width: 1px; height: 26px; background: rgba(255, 255, 255, 0.16); flex-shrink: 0; }
+    .qd-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .qd-sub { font-size: 11px; color: #94A3B8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .qd-top-right { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+    .qd-tasks-pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px;
+      font-size: 11.5px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+      color: #E2E8F0; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 5px 12px; border-radius: 999px; cursor: pointer; font-family: inherit;
+      font-variant-numeric: tabular-nums; transition: background 0.15s, border-color 0.15s;
+    }
+    .qd-tasks-pill:hover { background: rgba(255, 255, 255, 0.18); }
+    .qd-tasks-pill.has-open {
+      background: #2563EB; border-color: #3B82F6; color: #FFFFFF;
+    }
+    .qd-tasks-pill.has-open:hover { background: #1D4ED8; }
+    .qd-sync-pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+      color: #CBD5E1; background: rgba(255, 255, 255, 0.08); padding: 5px 10px;
+      border-radius: 999px; flex-shrink: 0;
+    }
+    .qd-dot { width: 7px; height: 7px; border-radius: 50%; background: #22C55E; }
+    .qd-dot.syncing { background: #F59E0B; }
+
+    /* Urgency KPI Cards (Clean Borderless Semantic Sub-Labels) */
+    .qd-kpi-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px;
+    }
+    .qd-kpi {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
+      padding: 12px 14px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
+    }
+    .qd-kpi:hover { border-color: #93C5FD; }
+    .qd-kpi.active { border-color: #2563EB; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+    .qd-kpi-label { font-size: 11px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; }
+    .qd-kpi-val {
+      font-size: 25px; font-weight: 800; line-height: 1.15; margin-top: 2px;
+      font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+    }
+    .qd-kpi-sub {
+      margin-top: 3px; font-size: 12px; font-weight: 700;
+      font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 5px;
+    }
+
+    /* Toolbar & Grid */
+    .qd-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .qd-search {
+      flex: 1; min-width: 220px; height: 38px; border: 1px solid #CBD5E1;
+      border-radius: 10px; padding: 0 12px; font-size: 13px; font-family: inherit;
+      background: #FFFFFF; color: #0F172A;
+    }
+    .qd-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(335px, 1fr)); gap: 12px;
+    }
+    .qd-card {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
+      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    }
+    .qd-card.overdue { border-left: 4px solid #DC2626; }
+    .qd-card.revision { border-left: 4px solid #E11D48; }
+    .qd-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .qd-code { font-size: 11px; font-weight: 700; color: #2563EB; font-variant-numeric: tabular-nums; }
+    .qd-cust { font-size: 15px; font-weight: 700; color: #0F172A; margin-top: 2px; }
+    .qd-meta { font-size: 12px; color: #475569; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .qd-specs-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 9px; padding: 8px 10px;
+    }
+    .qd-spec-item span { display: block; font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; }
+    .qd-spec-item strong { font-size: 12px; color: #0F172A; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .qd-hw-strip { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .qd-hw-pill {
+      font-size: 11px; font-weight: 600; color: #334155; background: #F1F5F9;
+      border: 1px solid #E2E8F0; border-radius: 6px; padding: 2px 7px; font-variant-numeric: tabular-nums;
+    }
+    .qd-deliv-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .qd-deliv-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 700; color: #1D4ED8; background: #EFF6FF;
+      border: 1px solid #BFDBFE; border-radius: 7px; padding: 4px 8px; text-decoration: none;
+    }
+    .qd-deliv-chip:hover { background: #DBEAFE; }
+    .qd-remarks-note {
+      font-size: 12px; color: #334155; background: #FFFBEB; border: 1px solid #FDE68A;
+      border-radius: 8px; padding: 7px 10px; margin-top: 8px;
+    }
+    .qd-handover-box {
+      font-size: 12px; color: #334155; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
+      padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .qd-actions { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; }
+    .qd-btn {
+      height: 36px; border-radius: 9px; font-size: 12px; font-weight: 700; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      cursor: pointer; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A;
+      text-decoration: none;
+    }
+    .qd-btn-primary { background: #2563EB; border-color: #2563EB; color: #FFFFFF; }
+    .qd-btn-primary:hover { background: #1D4ED8; }
+    .qd-btn-locked { background: #F1F5F9; border-color: #CBD5E1; color: #475569; cursor: default; }
+    .qd-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .qd-st-pending { background: #FEF3C7; color: #92400E; }
+    .qd-st-revision { background: #FFE4E6; color: #BE123C; border: 1px solid #FECDD3; }
+    .qd-st-progress { background: #DBEAFE; color: #1E40AF; }
+    .qd-st-review { background: #DCFCE7; color: #166534; }
+    .qd-st-approved { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
+    .qd-st-overdue { background: #FEE2E2; color: #991B1B; margin-left: 4px; }
+
+    /* Assigned Tasks Checklist Modal Items */
+    .qd-task-filter-bar { display: flex; gap: 6px; margin-bottom: 12px; }
+    .qd-task-tab {
+      height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid #CBD5E1; background: #F8FAFC; color: #475569; cursor: pointer; font-family: inherit;
+    }
+    .qd-task-tab.active { background: #0F172A; border-color: #0F172A; color: #FFFFFF; }
+    .qd-atask-card {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px;
+      padding: 12px; margin-bottom: 9px; display: flex; align-items: flex-start;
+      justify-content: space-between; gap: 10px;
+    }
+    .qd-atask-card.done { background: #F8FAFC; opacity: 0.78; }
+    .qd-atask-card.overdue { border-left: 4px solid #DC2626; }
+    .qd-pri-urgent, .qd-pri-high { background: #FEE2E2; color: #B91C1C; }
+    .qd-pri-medium { background: #FEF3C7; color: #92400E; }
+    .qd-pri-low { background: #F1F5F9; color: #475569; }
+
+    /* Site Modal Specs & Categorized Media Cards */
+    .qd-section-title {
+      font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase;
+      letter-spacing: 0.05em; margin: 14px 0 8px; display: flex; align-items: center; gap: 6px;
+    }
+    .qd-kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+    .qd-kv { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 10px; }
+    .qd-kv label { display: block; font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; }
+    .qd-kv div { font-size: 13px; font-weight: 700; color: #0F172A; margin-top: 2px; word-break: break-word; font-variant-numeric: tabular-nums; }
+    .qd-media-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; margin-top: 8px;
+    }
+    .qd-media-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 12px; font-weight: 600; color: #1E40AF; background: #EFF6FF;
+      border: 1px solid #BFDBFE; border-radius: 9px; padding: 8px 10px; text-decoration: none;
+    }
+    .qd-media-card.video-360 { background: #F5F3FF; border-color: #DDD6FE; color: #5B21B6; }
+
+    /* Non-Blocking Floating Background Upload Progress Pill */
+    .qd-upload-pill {
+      display: none; position: fixed; right: 18px; bottom: 18px; z-index: 9500;
+      width: 320px; max-width: calc(100vw - 32px);
+      background: #0F172A; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px; padding: 12px 14px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.32);
+    }
+    .qd-upload-pill.active { display: block; }
+    .qd-pill-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .qd-pill-title { font-size: 12px; font-weight: 700; color: #F8FAFC; }
+    .qd-pill-pct { font-size: 12px; font-weight: 800; color: #60A5FA; font-variant-numeric: tabular-nums; }
+    .qd-pill-sub { font-size: 11px; color: #94A3B8; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .qd-pill-track {
+      height: 5px; width: 100%; background: rgba(255,255,255,0.14);
+      border-radius: 999px; overflow: hidden; margin-top: 8px;
+    }
+    .qd-pill-fill {
+      height: 100%; width: 0%; background: #2563EB; border-radius: 999px; transition: width 0.2s ease;
+    }
+
+    /* Solid White Modal Overlay */
+    .s-modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; padding: 16px;
+    }
+    .s-modal-backdrop.open { display: flex !important; }
+    .s-modal-dialog {
+      background: #FFFFFF; border-radius: 14px; border: 1px solid #E2E8F0;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22); overflow: hidden;
+      animation: qdModalPop 0.14s ease-out;
+    }
+    @keyframes qdModalPop {
+      from { opacity: 0; transform: translateY(6px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 720px) {
+      .qd-topbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 9px;
+        padding: 10px 12px;
+      }
+      .qd-brand {
+        width: 100%;
+        gap: 10px;
+      }
+      .qd-brand-divider { display: none; }
+      .qd-title { font-size: 13.5px; white-space: normal; line-height: 1.25; }
+      .qd-sub { font-size: 11px; }
+      .qd-top-right {
+        width: 100%;
+        justify-content: space-between;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .qd-tasks-pill {
+        flex: 1 1 auto;
+        min-height: 34px;
+        font-size: 12px;
+      }
+      .qd-sync-pill {
+        min-height: 34px;
+        padding: 5px 12px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .qd-wrap { padding: 10px; }
+      .qd-kpi-bar { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .qd-grid { grid-template-columns: 1fr; }
+      .qd-kv-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="qd-wrap">
+    <!-- Compact Single-Row Topbar with Brand_Logo -->
+    <header class="qd-topbar">
+      <div class="qd-brand">
+        <?!= include('Brand_Logo'); ?>
+        <div class="qd-brand-divider" aria-hidden="true"></div>
+        <div style="min-width:0;">
+          <div class="qd-title">Leads &amp; Performance OS — Quotation Desk</div>
+          <div class="qd-sub" id="qdUserSubtitle">External Quotation &amp; Sales Handover</div>
+        </div>
+      </div>
+      <div class="qd-top-right">
+        <button type="button" class="qd-tasks-pill" id="qdTasksPillBtn" onclick="qdOpenAssignedTasksModal()" title="View tasks assigned by Management">
+          <span>Tasks (<span id="qdOpenTasksCount">0</span>)</span>
+        </button>
+        <div class="qd-sync-pill" id="qdSyncStatus">
+          <span class="qd-dot" id="qdSyncDot"></span>
+          <span id="qdSyncText">Live Sync</span>
+        </div>
+        <button type="button" class="qd-tasks-pill" id="qdSignOutBtn" onclick="if (typeof window.kypasLogout === 'function') window.kypasLogout();" title="Sign out of 12-hour session">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- Urgency-Colored KPI Cards (Clean Borderless Semantic Sub-Labels) -->
+    <section class="qd-kpi-bar" id="qdKpiBar">
+      <div class="qd-kpi active" data-filter="ALL" onclick="qdSetFilter('ALL')">
+        <div class="qd-kpi-label">All Requests</div>
+        <div class="qd-kpi-val kpi-val-blue" id="kpiAll">0</div>
+        <div class="qd-kpi-sub"><span class="kpi-sub-blue">📋 Total Queue</span></div>
+      </div>
+      <div class="qd-kpi" data-filter="Pending" onclick="qdSetFilter('Pending')">
+        <div class="qd-kpi-label">Pending / Revision</div>
+        <div class="qd-kpi-val kpi-val-amber" id="kpiPending">0</div>
+        <div class="qd-kpi-sub"><span class="kpi-sub-amber">⏳ Action Needed</span></div>
+      </div>
+      <div class="qd-kpi" data-filter="In Progress" onclick="qdSetFilter('In Progress')">
+        <div class="qd-kpi-label">In Progress</div>
+        <div class="qd-kpi-val kpi-val-purple" id="kpiProgress">0</div>
+        <div class="qd-kpi-sub"><span class="kpi-sub-purple">🔨 Preparing</span></div>
+      </div>
+      <div class="qd-kpi" data-filter="HANDED_OVER" onclick="qdSetFilter('HANDED_OVER')">
+        <div class="qd-kpi-label">Handed to Sales</div>
+        <div class="qd-kpi-val kpi-val-green" id="kpiHanded">0</div>
+        <div class="qd-kpi-sub"><span class="kpi-sub-green">✅ Ready for Review</span></div>
+      </div>
+    </section>
+
+    <!-- Search & Manual Refresh -->
+    <div class="qd-toolbar">
+      <input type="search" id="qdSearchInput" class="qd-search" placeholder="Search customer, lead code, location, panel/inverter brand, or Sales Exec..." oninput="qdRenderList()" />
+      <button type="button" class="qd-btn" style="padding:0 14px;" onclick="qdManualRefresh()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        Refresh
+      </button>
+    </div>
+
+    <!-- Quotation Request Cards -->
+    <main class="qd-grid" id="qdCardGrid"></main>
+  </div>
+
+  <!-- Non-Blocking Floating Background Upload Progress Pill -->
+  <div class="qd-upload-pill" id="qdUploadPill" role="status" aria-live="polite">
+    <div class="qd-pill-row">
+      <span class="qd-pill-title" id="qdPillTitle">Uploading Quotation...</span>
+      <span class="qd-pill-pct" id="qdPillPct">0%</span>
+    </div>
+    <div class="qd-pill-sub" id="qdPillSub">Preparing direct Drive upload session...</div>
+    <div class="qd-pill-track"><div class="qd-pill-fill" id="qdPillBarFill"></div></div>
+  </div>
+
+  <!-- Solid White Modal 1: Site Specs, Hardware Details & Categorized Media -->
+  <div class="s-modal-backdrop" id="quotSiteModal" onclick="if(event.target===this) qdCloseModal('quotSiteModal')">
+    <div class="s-modal-dialog" style="max-width:640px; width:100%;">
+      <div class="s-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #E2E8F0; padding:14px 16px;">
+        <div>
+          <div style="font-size:15px; font-weight:700; color:#0F172A;" id="qsModalTitle">Site Survey Specs</div>
+          <div style="font-size:12px; color:#64748B;" id="qsModalSub">Technical details, hardware &amp; site media for quotation</div>
+        </div>
+        <button type="button" class="qd-btn" style="width:32px; height:32px; padding:0;" onclick="qdCloseModal('quotSiteModal')">✕</button>
+      </div>
+      <div class="s-modal-body" style="padding:16px; max-height:78vh; overflow-y:auto;" id="qsModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Solid White Modal 2: Upload External Quotation & Handover to Sales -->
+  <div class="s-modal-backdrop" id="quotUploadModal" onclick="if(event.target===this) qdCloseModal('quotUploadModal')">
+    <div class="s-modal-dialog" style="max-width:520px; width:100%;">
+      <div class="s-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #E2E8F0; padding:14px 16px;">
+        <div>
+          <div style="font-size:15px; font-weight:700; color:#0F172A;" id="quModalTitle">Upload Quotation &amp; Handover</div>
+          <div style="font-size:12px; color:#64748B;" id="quModalSub">Attach generated quotation &amp; notify Sales</div>
+        </div>
+        <button type="button" class="qd-btn" style="width:32px; height:32px; padding:0;" onclick="qdCloseModal('quotUploadModal')">✕</button>
+      </div>
+      <form id="quotUploadForm" onsubmit="qdSubmitHandover(event)" style="padding:16px; max-height:80vh; overflow-y:auto;">
+        <input type="hidden" id="quTaskId" />
+        <input type="hidden" id="quLeadCode" />
+        <input type="hidden" id="quCustomerName" />
+
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Handover Status</label>
+          <select id="quStatus" class="qd-search" style="width:100%;">
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress (Preparing Externally)</option>
+            <option value="Ready for Review" selected>Ready for Review — Handover to Sales Person</option>
+          </select>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+            <label style="font-size:12px; font-weight:700; color:#334155;">Upload Quotation File (PDF / Excel / Image)</label>
+            <span id="quExistingFileBadge"></span>
+          </div>
+          <input type="file" id="quFileInput" accept=".pdf,.xlsx,.xls,.doc,.docx,.png,.jpg,.jpeg,.webp" style="width:100%; font-size:12px; padding:8px; border:1px dashed #94A3B8; border-radius:9px; background:#F8FAFC;" />
+          <div style="font-size:11px; color:#64748B; margin-top:4px;">Direct resumable Drive upload into the customer's folder.</div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Or Paste Quotation Google Drive / External Link</label>
+          <input type="url" id="quExternalUrl" class="qd-search" style="width:100%;" placeholder="https://drive.google.com/..." />
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">Quotation Summary / Handover Notes for Sales</label>
+          <textarea id="quRemarks" rows="3" style="width:100%; border:1px solid #CBD5E1; border-radius:10px; padding:8px 10px; font-size:13px; font-family:inherit;" placeholder="e.g., 5kW On-Grid DCR quote attached (₹2,85,000 incl. GST &amp; subsidy details). Ready for customer pitch."></textarea>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="qd-btn" style="padding:0 14px;" onclick="qdCloseModal('quotUploadModal')">Cancel</button>
+          <button type="submit" id="quSubmitBtn" class="qd-btn qd-btn-primary" style="padding:0 16px;">Upload &amp; Handover</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Solid White Modal 3: Universal Assigned Tasks Checklist -->
+  <div class="s-modal-backdrop" id="quotAssignedTasksModal" onclick="if(event.target===this) qdCloseModal('quotAssignedTasksModal')">
+    <div class="s-modal-dialog" style="max-width:580px; width:100%;">
+      <div class="s-modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #E2E8F0; padding:14px 16px;">
+        <div>
+          <div style="font-size:15px; font-weight:700; color:#0F172A;">Assigned Tasks Checklist</div>
+          <div style="font-size:12px; color:#64748B;">Action items assigned by Management (separate from Quotation SLA queue)</div>
+        </div>
+        <button type="button" class="qd-btn" style="width:32px; height:32px; padding:0;" onclick="qdCloseModal('quotAssignedTasksModal')">✕</button>
+      </div>
+      <div class="s-modal-body" style="padding:16px; max-height:78vh; overflow-y:auto;">
+        <div class="qd-task-filter-bar">
+          <button type="button" class="qd-task-tab active" data-atask-tab="OPEN" onclick="qdSetAssignedTaskTab('OPEN')">Open Tasks</button>
+          <button type="button" class="qd-task-tab" data-atask-tab="ALL" onclick="qdSetAssignedTaskTab('ALL')">All Tasks</button>
+        </div>
+        <div id="qdAssignedTasksBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>window.__KYPAS_INIT__ = <?!= INIT_JSON ?> || {};</script>
+  <script>
+    (function () {
+      var init = window.__KYPAS_INIT__ || {};
+      var userObj = init.user || init.currentUser || {};
+      var initialData = init.data || init.payload || init || {};
+      var initialAssigned = Array.isArray(initialData.assignedTasks) ? initialData.assignedTasks : [];
+      var initialOpenCount = typeof initialData.openAssignedTasksCount === 'number'
+        ? initialData.openAssignedTasksCount
+        : initialAssigned.filter(function (x) { return !x.is_completed && String(x.status || '').toLowerCase() !== 'completed'; }).length;
+
+      var qdState = {
+        empId: String(userObj.id || init.empId || '').trim(),
+        empName: String(userObj.full_name || init.empName || 'Quotation Specialist').trim(),
+        role: 'quotation',
+        filter: 'ALL',
+        assignedTaskTab: 'OPEN',
+        versionToken: String(initialData.versionToken || ''),
+        kpis: initialData.kpis || { total: 0, pending: 0, inProgress: 0, handedOver: 0 },
+        tasks: Array.isArray(initialData.tasks) ? initialData.tasks : [],
+        assignedTasks: initialAssigned,
+        openAssignedTasksCount: initialOpenCount,
+        isUploading: false,
+        pollTimer: null
+      };
+
+      function qdGetSessionToken() {
+        if (typeof window.kypasGetSessionToken === 'function') {
+          return String(window.kypasGetSessionToken() || '');
+        }
+        return init.sessionToken ? String(init.sessionToken) : '';
+      }
+
+      function qdHandleAuthGuard(errOrRes) {
+        var msg = typeof errOrRes === 'string'
+          ? errOrRes
+          : ((errOrRes && (errOrRes.error || errOrRes.message)) || '');
+        if (msg && typeof window.kypasHandleAuthError === 'function') {
+          return window.kypasHandleAuthError(msg);
+        }
+        return false;
+      }
+
+      function qdEscapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function qdExtractDriveFileId(url) {
+        var s = String(url || '').trim();
+        if (!s) return '';
+        var m1 = s.match(/\/d\/([a-zA-Z0-9_-]{15,})/);
+        if (m1 && m1[1]) return m1[1];
+        var m2 = s.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+        if (m2 && m2[1]) return m2[1];
+        return '';
+      }
+
+      window.kypasIsUserBusy = function () {
+        if (qdState.isUploading || window.__KYPAS_UPLOADING__ === true) return true;
+        if (document.querySelector('.s-modal-backdrop.open, .modal-backdrop.open')) return true;
+        var active = document.activeElement;
+        if (active && active !== document.body) {
+          var tag = String(active.tagName || '').toUpperCase();
+          if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || active.isContentEditable) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      window.kypasTeardownPortal = function () {
+        if (qdState.pollTimer) {
+          clearInterval(qdState.pollTimer);
+          qdState.pollTimer = null;
+        }
+      };
+
+      function qdOpenModal(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.add('open');
+      }
+
+      function qdCloseModal(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+      }
+      window.qdCloseModal = qdCloseModal;
+
+      function qdUpdatePill(visible, title, sub, pct, isError) {
+        var pill = document.getElementById('qdUploadPill');
+        if (!pill) return;
+        if (!visible) {
+          pill.classList.remove('active');
+          return;
+        }
+        pill.classList.add('active');
+        document.getElementById('qdPillTitle').textContent = title || 'Uploading...';
+        document.getElementById('qdPillSub').textContent = sub || '';
+        var pctEl = document.getElementById('qdPillPct');
+        var fillEl = document.getElementById('qdPillBarFill');
+        pctEl.textContent = (typeof pct === 'number' ? Math.round(pct) + '%' : '');
+        pctEl.style.color = isError ? '#FCA5A5' : '#60A5FA';
+        fillEl.style.width = (typeof pct === 'number' ? Math.max(4, Math.min(100, pct)) : 100) + '%';
+        fillEl.style.background = isError ? '#EF4444' : '#2563EB';
+      }
+
+      function qdSetSyncStatus(text, isBusy) {
+        var txtEl = document.getElementById('qdSyncText');
+        var dotEl = document.getElementById('qdSyncDot');
+        if (txtEl) txtEl.textContent = text;
+        if (dotEl) {
+          if (isBusy) dotEl.classList.add('syncing');
+          else dotEl.classList.remove('syncing');
+        }
+      }
+
+      function qdRenderAssignedTasksBadge() {
+        var countEl = document.getElementById('qdOpenTasksCount');
+        var btnEl = document.getElementById('qdTasksPillBtn');
+        var openCnt = typeof qdState.openAssignedTasksCount === 'number'
+          ? qdState.openAssignedTasksCount
+          : qdState.assignedTasks.filter(function (t) { return !t.is_completed; }).length;
+        if (countEl) countEl.textContent = String(openCnt);
+        if (btnEl) {
+          if (openCnt > 0) btnEl.classList.add('has-open');
+          else btnEl.classList.remove('has-open');
+        }
+      }
+
+      window.qdOpenAssignedTasksModal = function () {
+        qdRenderAssignedTasksModal();
+        qdOpenModal('quotAssignedTasksModal');
+      };
+
+      window.qdSetAssignedTaskTab = function (tabKey) {
+        qdState.assignedTaskTab = tabKey || 'OPEN';
+        var tabs = document.querySelectorAll('#quotAssignedTasksModal .qd-task-tab');
+        for (var i = 0; i < tabs.length; i++) {
+          if (tabs[i].getAttribute('data-atask-tab') === qdState.assignedTaskTab) {
+            tabs[i].classList.add('active');
+          } else {
+            tabs[i].classList.remove('active');
+          }
+        }
+        qdRenderAssignedTasksModal();
+      };
+
+      function qdRenderAssignedTasksModal() {
+        var body = document.getElementById('qdAssignedTasksBody');
+        if (!body) return;
+        var list = qdState.assignedTasks || [];
+        var filtered = qdState.assignedTaskTab === 'OPEN'
+          ? list.filter(function (t) { return !t.is_completed && String(t.status || '').toLowerCase() !== 'completed'; })
+          : list;
+
+        if (!filtered.length) {
+          body.innerHTML =
+            '<div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:22px; text-align:center; color:#64748B;">' +
+              '<div style="font-size:14px; font-weight:700; color:#0F172A; margin-bottom:4px;">' +
+                (qdState.assignedTaskTab === 'OPEN' ? 'All assigned tasks completed' : 'No assigned tasks yet') +
+              '</div>' +
+              '<div style="font-size:12px;">Tasks assigned to you by Management will appear here.</div>' +
+            '</div>';
+          return;
+        }
+
+        body.innerHTML = filtered.map(function (t) {
+          var isDone = Boolean(t.is_completed) || String(t.status || '').toLowerCase() === 'completed';
+          var priLower = String(t.priority || 'medium').toLowerCase();
+          var priCls = 'qd-pri-medium';
+          if (priLower === 'urgent' || priLower === 'high') priCls = 'qd-pri-high';
+          else if (priLower === 'low') priCls = 'qd-pri-low';
+
+          var cardCls = 'qd-atask-card' + (isDone ? ' done' : '') + (!isDone && t.is_overdue ? ' overdue' : '');
+          var leadChip = t.lead_code
+            ? '<span class="qd-hw-pill" style="color:#1D4ED8; background:#EFF6FF; border-color:#BFDBFE;">Lead: ' +
+                qdEscapeHtml(t.lead_code + (t.customer_name ? ' • ' + t.customer_name : '')) +
+              '</span>'
+            : '';
+          var dueChip = t.due_at
+            ? '<span class="qd-hw-pill" style="' + (!isDone && t.is_overdue ? 'color:#B91C1C; background:#FEE2E2; border-color:#FECACA;' : '') + '">' +
+                'Due: ' + qdEscapeHtml(t.due_at) +
+              '</span>'
+            : '';
+
+          var nextStatus = isDone ? 'Pending' : 'Completed';
+          var btnLabel = isDone ? '↺ Reopen' : '✓ Mark Done';
+          var btnCls = isDone ? 'qd-btn' : 'qd-btn qd-btn-primary';
+
+          return (
+            '<div class="' + cardCls + '">' +
+              '<div style="min-width:0; flex:1;">' +
+                '<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">' +
+                  '<span class="qd-badge ' + priCls + '">' + qdEscapeHtml(t.priority || 'Medium') + '</span>' +
+                  '<span class="qd-badge qd-st-progress">' + qdEscapeHtml(t.task_type || 'General') + '</span>' +
+                  '<span class="qd-badge ' + (isDone ? 'qd-st-review' : 'qd-st-pending') + '">' + qdEscapeHtml(t.status || 'Pending') + '</span>' +
+                '</div>' +
+                '<div style="font-size:14px; font-weight:700; color:#0F172A;' + (isDone ? ' text-decoration:line-through;' : '') + '">' +
+                  qdEscapeHtml(t.task_title || 'Assigned Task') +
+                '</div>' +
+                '<div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;">' +
+                  leadChip +
+                  dueChip +
+                  '<span class="qd-hw-pill">By: ' + qdEscapeHtml(t.assigned_by_name || 'Management') + '</span>' +
+                '</div>' +
+                (t.remarks ? '<div style="font-size:12px; color:#475569; margin-top:6px;">' + qdEscapeHtml(t.remarks) + '</div>' : '') +
+              '</div>' +
+              '<div style="flex-shrink:0;">' +
+                '<button type="button" class="' + btnCls + '" style="height:32px; padding:0 11px; font-size:11.5px;" onclick="qdToggleAssignedTask(\'' + qdEscapeHtml(t.id) + '\', \'' + nextStatus + '\')">' +
+                  btnLabel +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      window.qdToggleAssignedTask = function (taskId, nextStatus) {
+        if (!taskId) return;
+        var target = null;
+        for (var i = 0; i < qdState.assignedTasks.length; i++) {
+          if (String(qdState.assignedTasks[i].id) === String(taskId)) {
+            target = qdState.assignedTasks[i];
+            break;
+          }
+        }
+        var prevStatus = target ? target.status : 'Pending';
+        var prevCompleted = target ? target.is_completed : false;
+
+        if (target) {
+          target.status = nextStatus;
+          target.is_completed = (nextStatus === 'Completed');
+        }
+        qdState.openAssignedTasksCount = qdState.assignedTasks.filter(function (x) {
+          return !x.is_completed && String(x.status || '').toLowerCase() !== 'completed';
+        }).length;
+        qdRenderAssignedTasksBadge();
+        qdRenderAssignedTasksModal();
+
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (!res || !res.success) {
+              if (qdHandleAuthGuard(res)) return;
+              if (target) {
+                target.status = prevStatus;
+                target.is_completed = prevCompleted;
+              }
+              qdState.openAssignedTasksCount = qdState.assignedTasks.filter(function (x) { return !x.is_completed; }).length;
+              qdRenderAssignedTasksBadge();
+              qdRenderAssignedTasksModal();
+              alert((res && res.error) || 'Could not update task status.');
+              return;
+            }
+            if (res.versionToken) qdState.versionToken = String(res.versionToken);
+            if (Array.isArray(res.assignedTasks)) {
+              qdState.assignedTasks = res.assignedTasks;
+            }
+            if (typeof res.openAssignedTasksCount === 'number') {
+              qdState.openAssignedTasksCount = res.openAssignedTasksCount;
+            }
+            qdRenderAssignedTasksBadge();
+            qdRenderAssignedTasksModal();
+          })
+          .withFailureHandler(function (err) {
+            if (qdHandleAuthGuard(err)) return;
+            if (target) {
+              target.status = prevStatus;
+              target.is_completed = prevCompleted;
+            }
+            qdState.openAssignedTasksCount = qdState.assignedTasks.filter(function (x) { return !x.is_completed; }).length;
+            qdRenderAssignedTasksBadge();
+            qdRenderAssignedTasksModal();
+            alert(err && err.message ? err.message : String(err));
+          })
+          .updateEngineeringAssignedTaskStatus(taskId, nextStatus, '', qdState.empId, qdGetSessionToken());
+      };
+
+      function qdRenderKpis() {
+        var k = qdState.kpis || {};
+        document.getElementById('kpiAll').textContent = k.total || 0;
+        document.getElementById('kpiPending').textContent = k.pending || 0;
+        document.getElementById('kpiProgress').textContent = k.inProgress || 0;
+        document.getElementById('kpiHanded').textContent = k.handedOver || 0;
+
+        var cards = document.querySelectorAll('#qdKpiBar .qd-kpi');
+        for (var i = 0; i < cards.length; i++) {
+          var f = cards[i].getAttribute('data-filter');
+          if (f === qdState.filter) cards[i].classList.add('active');
+          else cards[i].classList.remove('active');
+        }
+      }
+
+      window.qdSetFilter = function (filterKey) {
+        qdState.filter = filterKey || 'ALL';
+        qdRenderKpis();
+        qdRenderList();
+      };
+
+      function qdFormatDelayedDays(ageHours) {
+        var hrs = Math.max(0, Number(ageHours) || 24);
+        var days = Math.floor(hrs / 24);
+        if (days < 1) return hrs + 'h Delayed';
+        return days + (days === 1 ? ' Day Delayed' : ' Days Delayed');
+      }
+
+      function qdGetStatusBadgeHtml(task) {
+        var st = String(task.status || 'Pending');
+        var cls = 'qd-st-pending';
+        if (st === 'Revision Requested') cls = 'qd-st-revision';
+        else if (st === 'In Progress') cls = 'qd-st-progress';
+        else if (st === 'Ready for Review') cls = 'qd-st-review';
+        else if (st === 'Approved') cls = 'qd-st-approved';
+
+        var html = '<span class="qd-badge ' + cls + '">' + qdEscapeHtml(st) + '</span>';
+        if (task.is_overdue) {
+          var exactHrs = task.age_hours || 24;
+          html += '<span class="qd-badge qd-st-overdue" title="' + qdEscapeHtml(exactHrs) + ' hours delayed">' +
+            qdEscapeHtml(qdFormatDelayedDays(exactHrs)) +
+          '</span>';
+        }
+        return html;
+      }
+
+      function qdBuildDeliverablesHtml(task) {
+        var deliv = task.deliverables || { files: [], video: null };
+        var files = Array.isArray(deliv.files) ? deliv.files : [];
+
+        if (!files.length && !task.external_url) return '';
+
+        var chips = [];
+        files.forEach(function (f, idx) {
+          if (!f || !f.url) return;
+          var label = files.length > 1 ? ('Quotation Sheet ' + (idx + 1)) : 'Quotation Document';
+          chips.push(
+            '<a class="qd-deliv-chip" href="' + qdEscapeHtml(f.url) + '" target="_blank" rel="noopener" title="' + qdEscapeHtml(f.name || label) + '">' +
+              '📄 ' + qdEscapeHtml(label) +
+            '</a>'
+          );
+        });
+
+        if (!files.length && task.external_url) {
+          chips.push(
+            '<a class="qd-deliv-chip" href="' + qdEscapeHtml(task.external_url) + '" target="_blank" rel="noopener">' +
+              '📄 Quotation Document' +
+            '</a>'
+          );
+        }
+
+        return '<div class="qd-deliv-pills">' + chips.join('') + '</div>';
+      }
+
+      function qdRenderList() {
+        var grid = document.getElementById('qdCardGrid');
+        if (!grid) return;
+        var q = String((document.getElementById('qdSearchInput') || {}).value || '').trim().toLowerCase();
+
+        var filtered = qdState.tasks.filter(function (t) {
+          var st = String(t.status || 'Pending');
+          if (qdState.filter === 'Pending' && st !== 'Pending' && st !== 'Revision Requested') return false;
+          if (qdState.filter === 'In Progress' && st !== 'In Progress') return false;
+          if (qdState.filter === 'HANDED_OVER' && st !== 'Ready for Review' && st !== 'Approved') return false;
+
+          if (!q) return true;
+          var ld = t.lead || {};
+          var srv = t.latestSurvey || {};
+          var hay = [
+            t.lead_code, ld.customer_name, ld.location, ld.mobile_number,
+            t.sales_exec_name, srv.panel_brand, srv.inverter_brand, srv.system_type
+          ].join(' ').toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+
+        if (!filtered.length) {
+          grid.innerHTML =
+            '<div style="grid-column:1/-1; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; padding:28px; text-align:center; color:#64748B;">' +
+              '<div style="font-size:15px; font-weight:700; color:#0F172A; margin-bottom:4px;">No Quotation requests match this filter</div>' +
+              '<div style="font-size:12px;">Switch KPI tabs above or clear your search query.</div>' +
+            '</div>';
+          return;
+        }
+
+        grid.innerHTML = filtered.map(function (t) {
+          var ld = t.lead || {};
+          var srv = t.latestSurvey || {};
+          var kwText = (srv.recommended_kw || ld.system_capacity_kw || 'TBD') + ' kW';
+          var sysText = srv.system_type || '—';
+          var phaseText = srv.connection_phase || '—';
+
+          var hwPills = [];
+          if (srv.panel_brand) hwPills.push('Panel: ' + srv.panel_brand);
+          if (srv.inverter_brand) hwPills.push('Inverter: ' + srv.inverter_brand);
+          if (srv.cables_required) hwPills.push(srv.cables_required);
+
+          var cardCls = 'qd-card' +
+            (t.is_overdue ? ' overdue' : '') +
+            (t.status === 'Revision Requested' ? ' revision' : '');
+
+          var actionBtnHtml = t.is_approved
+            ? '<button type="button" class="qd-btn qd-btn-locked" disabled>✓ Approved by Sales</button>'
+            : '<button type="button" class="qd-btn qd-btn-primary" onclick="qdOpenUploadModal(\'' + qdEscapeHtml(t.id) + '\')">' +
+                (t.status === 'Revision Requested' ? '↻ Re-Upload Revision' : (t.is_handed_over ? '✎ Update Quote' : '⬆ Upload & Handover')) +
+              '</button>';
+
+          var remarksHtml = t.remarks
+            ? '<div class="qd-remarks-note"><strong>Note:</strong> ' + qdEscapeHtml(t.remarks) + '</div>'
+            : '';
+
+          return (
+            '<article class="' + cardCls + '" data-task-id="' + qdEscapeHtml(t.id) + '">' +
+              '<div>' +
+                '<div class="qd-card-head">' +
+                  '<div style="min-width:0;">' +
+                    '<div class="qd-code">' + qdEscapeHtml(t.lead_code) + '</div>' +
+                    '<div class="qd-cust">' + qdEscapeHtml(ld.customer_name || 'Customer') + '</div>' +
+                    '<div class="qd-meta">' +
+                      qdEscapeHtml(ld.location || 'Location N/A') +
+                      (ld.mobile_number ? ' • ' + qdEscapeHtml(ld.mobile_number) : '') +
+                      (ld.monthly_electricity_bill ? ' • Bill: ' + qdEscapeHtml(ld.monthly_electricity_bill) : '') +
+                    '</div>' +
+                  '</div>' +
+                  '<div>' + qdGetStatusBadgeHtml(t) + '</div>' +
+                '</div>' +
+
+                '<div class="qd-specs-strip" style="margin-top:10px;">' +
+                  '<div class="qd-spec-item"><span>Capacity</span><strong>' + qdEscapeHtml(kwText) + '</strong></div>' +
+                  '<div class="qd-spec-item"><span>System</span><strong>' + qdEscapeHtml(sysText) + '</strong></div>' +
+                  '<div class="qd-spec-item"><span>Phase</span><strong>' + qdEscapeHtml(phaseText) + '</strong></div>' +
+                '</div>' +
+
+                (hwPills.length ? '<div class="qd-hw-strip">' + hwPills.map(function (p) { return '<span class="qd-hw-pill">' + qdEscapeHtml(p) + '</span>'; }).join('') + '</div>' : '') +
+                qdBuildDeliverablesHtml(t) +
+                remarksHtml +
+              '</div>' +
+
+              '<div>' +
+                '<div class="qd-handover-box" style="margin-bottom:8px;">' +
+                  '<span>Sales: <strong>' + qdEscapeHtml(t.sales_exec_name || 'Sales Exec') + '</strong></span>' +
+                  '<span style="color:#64748B;">' + qdEscapeHtml(t.created_at ? t.created_at.substring(0, 16) : '') + '</span>' +
+                '</div>' +
+                '<div class="qd-actions">' +
+                  '<button type="button" class="qd-btn" onclick="qdOpenSiteModal(\'' + qdEscapeHtml(t.id) + '\')">📋 Site Specs &amp; Media</button>' +
+                  actionBtnHtml +
+                '</div>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+      }
+      window.qdRenderList = qdRenderList;
+
+      function qdFindTask(taskId) {
+        for (var i = 0; i < qdState.tasks.length; i++) {
+          if (String(qdState.tasks[i].id) === String(taskId)) return qdState.tasks[i];
+        }
+        return null;
+      }
+
+      window.qdOpenSiteModal = function (taskId) {
+        var t = qdFindTask(taskId);
+        if (!t) return;
+        var ld = t.lead || {};
+        var srv = t.latestSurvey || {};
+
+        document.getElementById('qsModalTitle').textContent = (t.lead_code || '') + ' — ' + (ld.customer_name || 'Site Specs');
+        document.getElementById('qsModalSub').textContent = (ld.location || '') + (srv.surveyor_name ? ' • Surveyed by ' + srv.surveyor_name : '');
+
+       var kvItems = [
+          ['Customer Mobile', ld.mobile_number || '—'],
+          ['Site Address', ld.address || ld.location || '—'],
+          ['Recommended Capacity', (srv.recommended_kw || ld.system_capacity_kw || '—') + ' kW'],
+          ['Monthly Bill', ld.monthly_electricity_bill || '—'],
+          ['System & Phase', [srv.system_type, srv.connection_phase].filter(Boolean).join(' • ') || '—'],
+          ['Roof & Structure', [srv.roof_structure, srv.structure_type].filter(Boolean).join(' • ') || '—'],
+          ['Panel Brand', srv.panel_brand || '—'],
+          ['Inverter Brand', srv.inverter_brand || '—'],
+          ['Cable Lengths', srv.cables_required || '—'],
+          ['Payment / Loan', [ld.payment_method, ld.loan_status].filter(Boolean).join(' • ') || '—'],
+          ['Structure Height', srv.structure_height || '—'],
+          ['Building Height', srv.building_height || '—']
+        ];
+
+        var mediaCards = [];
+        if (srv.maps_location_url) {
+          mediaCards.push('<a class="qd-media-card" href="' + qdEscapeHtml(srv.maps_location_url) + '" target="_blank" rel="noopener"><span>📍 Google Maps Pin</span><span>↗</span></a>');
+        }
+        if (srv.dimensions_photo_url) {
+          mediaCards.push('<a class="qd-media-card" href="' + qdEscapeHtml(srv.dimensions_photo_url) + '" target="_blank" rel="noopener"><span>📏 Roof Dimensions</span><span>↗</span></a>');
+        }
+        if (srv.inverter_photo_url) {
+          mediaCards.push('<a class="qd-media-card" href="' + qdEscapeHtml(srv.inverter_photo_url) + '" target="_blank" rel="noopener"><span>⚡ Inverter Location</span><span>↗</span></a>');
+        }
+        if (srv.earthing_photo_url) {
+          mediaCards.push('<a class="qd-media-card" href="' + qdEscapeHtml(srv.earthing_photo_url) + '" target="_blank" rel="noopener"><span>🔌 Earthing Pit</span><span>↗</span></a>');
+        }
+        if (srv.selfie_url) {
+          mediaCards.push('<a class="qd-media-card" href="' + qdEscapeHtml(srv.selfie_url) + '" target="_blank" rel="noopener"><span>🤳 Site Visit Selfie</span><span>↗</span></a>');
+        }
+        if (Array.isArray(srv.other_photos)) {
+          srv.other_photos.forEach(function (u, i) {
+            mediaCards.push('<a class="qd-media-card" href="' + qdEscapeHtml(u) + '" target="_blank" rel="noopener"><span>🖼️ Site Photo ' + (i + 1) + '</span><span>↗</span></a>');
+          });
+        }
+        if (srv.video_url) {
+          var vFid = qdExtractDriveFileId(srv.video_url);
+          var directVideoUrl = vFid
+            ? ('https://drive.google.com/file/d/' + encodeURIComponent(vFid) + '/view?usp=drivesdk')
+            : srv.video_url;
+          mediaCards.push('<a class="qd-media-card video-360" href="' + qdEscapeHtml(directVideoUrl) + '" target="_blank" rel="noopener"><span>🎥 360° Site Video</span><span>↗</span></a>');
+        }
+
+        var html =
+          '<div class="qd-section-title">Quotation Hardware &amp; Site Specifications</div>' +
+          '<div class="qd-kv-grid">' +
+            kvItems.map(function (pair) {
+              return '<div class="qd-kv"><label>' + qdEscapeHtml(pair[0]) + '</label><div>' + qdEscapeHtml(pair[1]) + '</div></div>';
+            }).join('') +
+          '</div>';
+
+        if (srv.notes || ld.solar_requirements) {
+          html +=
+            '<div class="qd-kv" style="margin-bottom:10px;">' +
+              '<label>Field Sales Survey &amp; Customer Notes</label>' +
+              '<div style="font-weight:500; font-size:12px;">' + qdEscapeHtml(srv.notes || ld.solar_requirements) + '</div>' +
+            '</div>';
+        }
+
+        html += '<div class="qd-section-title">Site Media &amp; GPS Location</div>';
+        html += mediaCards.length
+          ? '<div class="qd-media-grid">' + mediaCards.join('') + '</div>'
+          : '<div style="font-size:12px; color:#64748B; background:#F8FAFC; padding:10px; border-radius:8px;">No site photos or 360° video uploaded yet.</div>';
+
+        document.getElementById('qsModalBody').innerHTML = html;
+        qdOpenModal('quotSiteModal');
+      };
+
+      window.qdOpenUploadModal = function (taskId) {
+        var t = qdFindTask(taskId);
+        if (!t || t.is_approved) return;
+
+        document.getElementById('quTaskId').value = t.id;
+        document.getElementById('quLeadCode').value = t.lead_code || '';
+        document.getElementById('quCustomerName').value = (t.lead && t.lead.customer_name) || '';
+        document.getElementById('quModalTitle').textContent = 'Upload Quotation — ' + (t.lead_code || '');
+        document.getElementById('quModalSub').textContent = ((t.lead && t.lead.customer_name) || '') + ' • Handover to ' + (t.sales_exec_name || 'Sales');
+
+        document.getElementById('quStatus').value = 'Ready for Review';
+        document.getElementById('quFileInput').value = '';
+        document.getElementById('quExternalUrl').value = t.external_url || '';
+        document.getElementById('quRemarks').value = t.remarks || '';
+
+        var deliv = t.deliverables || { files: [] };
+        var existingF = Array.isArray(deliv.files) && deliv.files[0] ? deliv.files[0] : null;
+        var badgeEl = document.getElementById('quExistingFileBadge');
+        if (badgeEl) {
+          badgeEl.innerHTML = (existingF && existingF.url)
+            ? '<a style="font-size:11px; font-weight:600; color:#2563EB; text-decoration:none;" href="' + qdEscapeHtml(existingF.url) + '" target="_blank" rel="noopener">✓ Quote Attached</a>'
+            : '';
+        }
+
+        qdOpenModal('quotUploadModal');
+      };
+
+      function qdPutFileResumable(uploadUrl, file, onProgress) {
+        return new Promise(function (resolve, reject) {
+          var mimeType = file.type || 'application/octet-stream';
+          var totalSize = file.size;
+          var chunkSize = 12 * 1024 * 1024;
+          var offset = 0;
+
+          function sendNextChunk(attempt) {
+            var end = Math.min(offset + chunkSize, totalSize);
+            var slice = totalSize > chunkSize ? file.slice(offset, end) : file;
+            var xhr = new XMLHttpRequest();
+            xhr.open('PUT', uploadUrl, true);
+            xhr.setRequestHeader('Content-Type', mimeType);
+            if (totalSize > chunkSize) {
+              xhr.setRequestHeader('Content-Range', 'bytes ' + offset + '-' + (end - 1) + '/' + totalSize);
+            }
+            xhr.timeout = 90000;
+
+            xhr.upload.onprogress = function (evt) {
+              if (evt.lengthComputable && typeof onProgress === 'function') {
+                onProgress(offset + evt.loaded, totalSize);
+              }
+            };
+
+            xhr.onload = function () {
+              if (xhr.status === 308) {
+                var rangeHdr = xhr.getResponseHeader('Range');
+                if (rangeHdr) {
+                  var m = rangeHdr.match(/bytes=0-(\d+)/);
+                  offset = m ? (Number(m[1]) + 1) : end;
+                } else {
+                  offset = end;
+                }
+                sendNextChunk(1);
+              } else if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                  var parsed = JSON.parse(xhr.responseText || '{}');
+                  if (parsed && parsed.id) {
+                    resolve(parsed);
+                  } else {
+                    reject(new Error('Drive upload succeeded but returned no file ID.'));
+                  }
+                } catch (e) {
+                  reject(new Error('Invalid Drive upload JSON response.'));
+                }
+              } else if ((xhr.status === 408 || xhr.status === 429 || xhr.status >= 500) && attempt < 3) {
+                setTimeout(function () { sendNextChunk(attempt + 1); }, 1500 * attempt);
+              } else {
+                reject(new Error('Drive PUT failed (HTTP ' + xhr.status + ')'));
+              }
+            };
+
+            xhr.onerror = xhr.ontimeout = function () {
+              if (attempt < 3) {
+                setTimeout(function () { sendNextChunk(attempt + 1); }, 1500 * attempt);
+              } else {
+                reject(new Error('Network error during direct Drive upload.'));
+              }
+            };
+
+            xhr.send(slice);
+          }
+
+          sendNextChunk(1);
+        });
+      }
+
+      window.qdSubmitHandover = function (evt) {
+        evt.preventDefault();
+        if (qdState.isUploading) return;
+
+        var taskId = document.getElementById('quTaskId').value;
+        var leadCode = document.getElementById('quLeadCode').value;
+        var customerName = document.getElementById('quCustomerName').value;
+        var status = document.getElementById('quStatus').value;
+        var externalUrl = document.getElementById('quExternalUrl').value.trim();
+        var remarks = document.getElementById('quRemarks').value.trim();
+        var fileObj = document.getElementById('quFileInput').files[0];
+        var taskObj = qdFindTask(taskId) || {};
+
+        if (fileObj && fileObj.size > 38 * 1024 * 1024) {
+          alert('"' + fileObj.name + '" exceeds the 38 MB limit. Please compress and retry.');
+          return;
+        }
+
+        var existingDeliv = taskObj.deliverables || { files: [] };
+        var hasExistingQuote = Array.isArray(existingDeliv.files) && existingDeliv.files.length > 0;
+        if (status === 'Ready for Review' && !fileObj && !externalUrl && !hasExistingQuote && !taskObj.external_url) {
+          alert('Please upload a quotation file or paste a Google Drive link before handing over to Sales.');
+          return;
+        }
+
+        qdCloseModal('quotUploadModal');
+        qdState.isUploading = true;
+
+        if (!fileObj) {
+          qdUpdatePill(true, 'Saving Quotation Update...', leadCode + ' • Updating handover status', 65, false);
+          google.script.run
+            .withSuccessHandler(function (res) {
+              qdState.isUploading = false;
+              if (!res || !res.success) {
+                if (qdHandleAuthGuard(res)) return;
+                qdUpdatePill(true, 'Save Failed', (res && res.error) || 'Could not update handover.', 100, true);
+                setTimeout(function () { qdUpdatePill(false); }, 4000);
+                return;
+              }
+              qdApplyServerPayload(res.data || res);
+              qdUpdatePill(true, 'Quotation Saved', leadCode + ' updated successfully', 100, false);
+              setTimeout(function () { qdUpdatePill(false); }, 2500);
+            })
+            .withFailureHandler(function (err) {
+              qdState.isUploading = false;
+              if (qdHandleAuthGuard(err)) return;
+              qdUpdatePill(true, 'Save Error', err && err.message ? err.message : String(err), 100, true);
+              setTimeout(function () { qdUpdatePill(false); }, 4000);
+            })
+            .updateEngineeringDeliverable({
+              taskId: taskId,
+              status: status,
+              externalUrl: externalUrl,
+              deliverables: taskObj.deliverables || { files: [], video: null },
+              remarks: remarks,
+              role: 'quotation'
+            }, qdState.empId, qdGetSessionToken());
+          return;
+        }
+
+        var filesMeta = [{
+          key: 'sheet_1',
+          fileName: fileObj.name,
+          mimeType: fileObj.type || 'application/pdf',
+          sizeBytes: fileObj.size,
+          customerName: customerName
+        }];
+
+        qdUpdatePill(true, 'Uploading Quotation to Drive...', leadCode + ' • Creating resumable session', 8, false);
+
+        google.script.run
+          .withSuccessHandler(function (sessRes) {
+            if (!sessRes || !sessRes.success || !Array.isArray(sessRes.sessions) || !sessRes.sessions[0]) {
+              qdState.isUploading = false;
+              if (qdHandleAuthGuard(sessRes)) return;
+              qdUpdatePill(true, 'Upload Init Failed', (sessRes && sessRes.error) || 'Could not start Drive upload.', 100, true);
+              setTimeout(function () { qdUpdatePill(false); }, 4500);
+              return;
+            }
+
+            var sess = sessRes.sessions[0];
+            qdPutFileResumable(sess.uploadUrl, fileObj, function (loaded, total) {
+              var pct = total > 0 ? Math.min(92, Math.round((loaded / total) * 85) + 8) : 50;
+              qdUpdatePill(true, 'Uploading Quotation...', fileObj.name, pct, false);
+            })
+              .then(function (driveFileObj) {
+                qdUpdatePill(true, 'Finalizing Handover...', leadCode + ' • Setting permissions & notifying Sales', 95, false);
+                var uploadedItems = [{
+                  key: 'sheet_1',
+                  fileId: driveFileObj.id,
+                  fileName: sess.fileName || fileObj.name,
+                  mimeType: fileObj.type || sess.mimeType || 'application/pdf'
+                }];
+
+                google.script.run
+                  .withSuccessHandler(function (finRes) {
+                    qdState.isUploading = false;
+                    if (!finRes || !finRes.success) {
+                      if (qdHandleAuthGuard(finRes)) return;
+                      qdUpdatePill(true, 'Finalization Error', (finRes && finRes.error) || 'Could not finalize handover.', 100, true);
+                      setTimeout(function () { qdUpdatePill(false); }, 4500);
+                      return;
+                    }
+                    qdApplyServerPayload(finRes.data || finRes);
+                    qdUpdatePill(true, 'Quotation Handed Over!', leadCode + ' • Ready for Sales Review', 100, false);
+                    setTimeout(function () { qdUpdatePill(false); }, 3000);
+                  })
+                  .withFailureHandler(function (err) {
+                    qdState.isUploading = false;
+                    if (qdHandleAuthGuard(err)) return;
+                    qdUpdatePill(true, 'Finalization Error', err && err.message ? err.message : String(err), 100, true);
+                    setTimeout(function () { qdUpdatePill(false); }, 4500);
+                  })
+                  .completeEngineeringResumableUpload(taskId, {
+                    items: uploadedItems,
+                    existingDeliverables: taskObj.deliverables || { files: [], video: null },
+                    externalUrl: externalUrl
+                  }, remarks, qdState.empId, 'quotation', qdGetSessionToken());
+              })
+              .catch(function (putErr) {
+                qdState.isUploading = false;
+                qdUpdatePill(true, 'Direct Upload Failed', putErr && putErr.message ? putErr.message : String(putErr), 100, true);
+                setTimeout(function () { qdUpdatePill(false); }, 4500);
+              });
+          })
+          .withFailureHandler(function (err) {
+            qdState.isUploading = false;
+            if (qdHandleAuthGuard(err)) return;
+            qdUpdatePill(true, 'Session Error', err && err.message ? err.message : String(err), 100, true);
+            setTimeout(function () { qdUpdatePill(false); }, 4500);
+          })
+          .getEngineeringResumableSessions(leadCode, 'Quotation', filesMeta, window.location.origin, qdGetSessionToken());
+      };
+
+      function qdApplyServerPayload(payload) {
+        if (!payload) return;
+        if (payload.versionToken) qdState.versionToken = String(payload.versionToken);
+        if (payload.kpis) qdState.kpis = payload.kpis;
+        if (Array.isArray(payload.tasks)) qdState.tasks = payload.tasks;
+        if (Array.isArray(payload.assignedTasks)) {
+          qdState.assignedTasks = payload.assignedTasks;
+          qdState.openAssignedTasksCount = typeof payload.openAssignedTasksCount === 'number'
+            ? payload.openAssignedTasksCount
+            : payload.assignedTasks.filter(function (x) { return !x.is_completed && String(x.status || '').toLowerCase() !== 'completed'; }).length;
+        }
+        qdRenderKpis();
+        qdRenderList();
+        qdRenderAssignedTasksBadge();
+      }
+
+      window.qdManualRefresh = function () {
+        qdSetSyncStatus('Refreshing...', true);
+        google.script.run
+          .withSuccessHandler(function (data) {
+            if (!data || data.success === false) {
+              if (qdHandleAuthGuard(data)) return;
+              qdSetSyncStatus('Sync Retry', false);
+              return;
+            }
+            qdApplyServerPayload(data);
+            qdSetSyncStatus('Live Sync', false);
+          })
+          .withFailureHandler(function (err) {
+            if (qdHandleAuthGuard(err)) return;
+            qdSetSyncStatus('Sync Retry', false);
+          })
+          .getEngineeringInitialPayload(qdState.empId, 'quotation', true, qdGetSessionToken());
+      };
+
+      function qdPollBackground() {
+        if (window.kypasIsUserBusy()) return;
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (!res || !res.success) {
+              qdHandleAuthGuard(res);
+              return;
+            }
+            if (res.versionToken) qdState.versionToken = String(res.versionToken);
+            if (!res.unchanged && res.data) {
+              qdApplyServerPayload(res.data);
+            }
+            qdSetSyncStatus('Live Sync', false);
+          })
+          .withFailureHandler(function (err) {
+            qdHandleAuthGuard(err);
+          })
+          .syncEngineeringPortalData(qdState.empId, 'quotation', qdState.versionToken, qdGetSessionToken());
+      }
+
+      function qdApplyDeepLink() {
+        var dl = init.deepLink || {};
+        var targetTaskId = String(dl.taskId || '').trim();
+        var targetLeadId = String(dl.leadId || '').trim();
+        if (!targetTaskId && !targetLeadId) return;
+        var matched = null;
+        for (var i = 0; i < qdState.tasks.length; i++) {
+          if (targetTaskId && String(qdState.tasks[i].id) === targetTaskId) {
+            matched = qdState.tasks[i];
+            break;
+          }
+          if (!matched && targetLeadId && String(qdState.tasks[i].lead_id) === targetLeadId) {
+            matched = qdState.tasks[i];
+          }
+        }
+        if (!matched) return;
+        setTimeout(function () {
+          var card = document.querySelector('[data-task-id="' + matched.id + '"]');
+          if (card && typeof card.scrollIntoView === 'function') {
+            card.style.boxShadow = '0 0 0 2px #2563EB';
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          window.qdOpenSiteModal(matched.id);
+        }, 120);
+      }
+
+      (function bootstrap() {
+        var subEl = document.getElementById('qdUserSubtitle');
+        if (subEl && qdState.empName) {
+          subEl.textContent = qdState.empName + ' • External Quotation & Sales Handover';
+        }
+        qdRenderKpis();
+        qdRenderList();
+        qdRenderAssignedTasksBadge();
+        qdApplyDeepLink();
+        if (qdState.pollTimer) clearInterval(qdState.pollTimer);
+        qdState.pollTimer = setInterval(qdPollBackground, 25000);
+      })();
+    })();
+  </script>
+</body>
+</html>

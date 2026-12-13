@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Leads &amp; Performance OS — Employee Sign In</title>
+  <script src="/bridge.js"></script>
+  <?!= include('Shared_Styles'); ?>
+  <style data-login-head="1">
+    :root {
+      --lg-bg: #F3F6FA;
+      --lg-navy: #0F172A;
+      --lg-navy-soft: #1E293B;
+      --lg-cobalt: #2563EB;
+      --lg-cobalt-dark: #1D4ED8;
+      --lg-ink: #0F172A;
+      --lg-muted: #64748B;
+      --lg-border: #CBD5E1;
+      --lg-danger-bg: #FEF2F2;
+      --lg-danger-border: #FECACA;
+      --lg-danger-fg: #B91C1C;
+      --lg-info-bg: #EFF6FF;
+      --lg-info-border: #BFDBFE;
+      --lg-info-fg: #1E40AF;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--lg-bg);
+      color: var(--lg-ink);
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .lg-shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+
+    .lg-card {
+      width: 100%;
+      max-width: 420px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.12);
+    }
+
+    .lg-card-head {
+      background: linear-gradient(135deg, var(--lg-navy) 0%, var(--lg-navy-soft) 100%);
+      color: #FFFFFF;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lg-brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .lg-sec-pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: #93C5FD;
+      background: rgba(37, 99, 235, 0.24);
+      border: 1px solid rgba(147, 197, 253, 0.3);
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .lg-head-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #FFFFFF;
+    }
+
+    .lg-head-sub {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #CBD5E1;
+    }
+
+    .lg-card-body {
+      padding: 22px;
+    }
+
+    .lg-field {
+      margin-bottom: 14px;
+    }
+
+    .lg-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+
+    .lg-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .lg-input {
+      width: 100%;
+      height: 44px;
+      border: 1.5px solid var(--lg-border);
+      border-radius: 10px;
+      padding: 0 13px;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      color: var(--lg-ink);
+      background: #FFFFFF;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .lg-input.upper {
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .lg-input.pin-input {
+      padding-right: 64px;
+      letter-spacing: 0.22em;
+    }
+
+    .lg-input:focus {
+      outline: none;
+      border-color: var(--lg-cobalt);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .lg-eye-btn {
+      position: absolute;
+      right: 8px;
+      height: 30px;
+      padding: 0 9px;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #475569;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .lg-eye-btn:hover {
+      background: #E2E8F0;
+      color: var(--lg-ink);
+    }
+
+    .lg-alert {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 14px;
+    }
+
+    .lg-alert.error {
+      display: block;
+      background: var(--lg-danger-bg);
+      border: 1px solid var(--lg-danger-border);
+      color: var(--lg-danger-fg);
+    }
+
+    .lg-alert.info {
+      display: block;
+      background: var(--lg-info-bg);
+      border: 1px solid var(--lg-info-border);
+      color: var(--lg-info-fg);
+    }
+
+    .lg-btn {
+      width: 100%;
+      height: 44px;
+      border-radius: 10px;
+      border: none;
+      background: var(--lg-cobalt);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s ease;
+    }
+
+    .lg-btn:hover:not(:disabled) {
+      background: var(--lg-cobalt-dark);
+    }
+
+    .lg-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .lg-btn-secondary {
+      background: #F1F5F9;
+      color: #0F172A;
+      border: 1px solid #CBD5E1;
+      margin-top: 8px;
+      height: 38px;
+      font-size: 13px;
+    }
+
+    .lg-btn-secondary:hover:not(:disabled) {
+      background: #E2E8F0;
+    }
+
+    .lg-links-row {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--lg-muted);
+    }
+
+    .lg-link-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      color: var(--lg-cobalt);
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .lg-link-btn:hover {
+      text-decoration: underline;
+    }
+
+    .lg-resume-box {
+      display: none;
+      padding: 28px 12px;
+      text-align: center;
+    }
+
+    .lg-spinner {
+      width: 30px;
+      height: 30px;
+      margin: 0 auto 12px;
+      border: 3px solid #E2E8F0;
+      border-top-color: var(--lg-cobalt);
+      border-radius: 50%;
+      animation: lgSpin 0.75s linear infinite;
+    }
+
+    @keyframes lgSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .lg-footer-note {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #64748B;
+    }
+  </style>
+</head>
+<body>
+  <div class="lg-shell" id="kypasLoginRoot">
+    <div class="lg-card">
+      <div class="lg-card-head">
+        <div class="lg-brand-row">
+          <?!= include('Brand_Logo'); ?>
+          <span class="lg-sec-pill">12-HR SECURE ACCESS</span>
+        </div>
+        <div>
+          <h1 class="lg-head-title" id="lgAppTitle">Leads &amp; Performance OS</h1>
+          <p class="lg-head-sub" id="lgCardSub">Sign in with your Employee Code &amp; 4–6 digit PIN</p>
+        </div>
+      </div>
+
+      <div class="lg-card-body">
+        <div class="lg-alert" id="lgAlertBox" role="alert"></div>
+
+        <!-- View 0: Resuming 12-Hour Session -->
+        <div class="lg-resume-box" id="lgResumeBox">
+          <div class="lg-spinner" aria-hidden="true"></div>
+          <div style="font-size:14.5px;font-weight:700;color:#0F172A;" id="lgResumeTitle">Verifying your session...</div>
+          <div style="font-size:12px;color:#64748B;margin-top:4px;">Loading your KYPAS Solar workspace</div>
+        </div>
+
+        <!-- View 1: EMP Code + PIN Sign In -->
+        <form id="lgLoginForm" autocomplete="on" novalidate>
+          <div class="lg-field">
+            <label class="lg-label" for="lgEmpCode">Employee Code *</label>
+            <input type="text" id="lgEmpCode" class="lg-input upper" placeholder="e.g., KYPA1, KYPA2" autocomplete="username" required />
+          </div>
+
+          <div class="lg-field">
+            <label class="lg-label" for="lgPin">4–6 Digit PIN *</label>
+            <div class="lg-input-wrap">
+              <input type="password" id="lgPin" class="lg-input pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="current-password" />
+              <button type="button" class="lg-eye-btn" id="lgTogglePinVis" onclick="KypasAuthUI.togglePinVisibility('lgPin', this)">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" class="lg-btn" id="lgSubmitBtn">Sign In</button>
+
+          <div class="lg-links-row">
+            <span>Session valid for 12 hours</span>
+            <button type="button" class="lg-link-btn" onclick="KypasAuthUI.openSetupMode()">First-time login? Set PIN →</button>
+          </div>
+        </form>
+
+        <!-- View 2: First-Time PIN Setup (Registered Mobile Verification) -->
+        <form id="lgSetupForm" style="display:none;" autocomplete="off" novalidate>
+          <div class="lg-field">
+            <label class="lg-label" for="setupEmpCode">Employee Code *</label>
+            <input type="text" id="setupEmpCode" class="lg-input upper" placeholder="e.g., KYPA2" required />
+          </div>
+
+          <div class="lg-field">
+            <label class="lg-label" for="setupMobile">Registered 10-Digit Mobile Number *</label>
+            <input type="tel" id="setupMobile" class="lg-input" inputmode="numeric" maxlength="16" placeholder="10-digit mobile on file" required />
+          </div>
+
+          <div class="lg-field">
+            <label class="lg-label" for="setupPin">Create 4–6 Digit PIN *</label>
+            <div class="lg-input-wrap">
+              <input type="password" id="setupPin" class="lg-input pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="4 to 6 digits" required />
+              <button type="button" class="lg-eye-btn" onclick="KypasAuthUI.togglePinVisibility('setupPin', this)">Show</button>
+            </div>
+          </div>
+
+          <div class="lg-field">
+            <label class="lg-label" for="setupPinConfirm">Confirm PIN *</label>
+            <input type="password" id="setupPinConfirm" class="lg-input pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Re-enter PIN" required />
+          </div>
+
+          <button type="submit" class="lg-btn" id="setupSubmitBtn">Activate PIN &amp; Sign In</button>
+          <button type="button" class="lg-btn lg-btn-secondary" onclick="KypasAuthUI.backToSignIn()">← Back to Sign In</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="lg-footer-note">
+      KYPAS Solar Power Private Limited • Protected Employee Portal
+    </div>
+  </div>
+
+  <script data-login-head="1">window.__KYPAS_LOGIN_INIT__ = {"appTitle":"KYPAS SOLAR","urlEmp":"","urlRole":"","deepLink":{"leadId":"","taskId":""}};</script>
+  <script data-login-head="1">
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'KYPAS_AUTH_SESSION_V1';
+      var LOGIN_INIT = window.__KYPAS_LOGIN_INIT__ || {};
+
+      function el(id) { return document.getElementById(id); }
+
+      function readStoredSession() {
+        try {
+          if (typeof window.localStorage === 'undefined') return null;
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          var parsed = JSON.parse(raw);
+          if (!parsed || !parsed.token || !parsed.expiresAtMs) return null;
+          if (Date.now() >= Number(parsed.expiresAtMs)) {
+            window.localStorage.removeItem(STORAGE_KEY);
+            return null;
+          }
+          return parsed;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveStoredSession(res) {
+        try {
+          if (typeof window.localStorage === 'undefined' || !res || !res.sessionToken) return;
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            token: String(res.sessionToken),
+            expiresAtMs: Number(res.expiresAtMs || (Date.now() + 12 * 60 * 60 * 1000)),
+            empCode: String(res.empCode || '').toUpperCase(),
+            empId: String(res.empId || ''),
+            role: String(res.role || '')
+          }));
+        } catch (e) {}
+      }
+
+      function clearStoredSession(keepEmpCode) {
+        try {
+          if (typeof window.localStorage === 'undefined') return;
+          window.localStorage.removeItem(STORAGE_KEY);
+          if (keepEmpCode) {
+            window.localStorage.setItem('KYPAS_LAST_EMPCODE', String(keepEmpCode).toUpperCase());
+          }
+        } catch (e) {}
+      }
+
+      function getSessionToken() {
+        if (window.__KYPAS_INIT__ && window.__KYPAS_INIT__.sessionToken) {
+          return String(window.__KYPAS_INIT__.sessionToken);
+        }
+        var stored = readStoredSession();
+        return stored ? String(stored.token) : '';
+      }
+
+      function showAlert(msg, type) {
+        var box = el('lgAlertBox');
+        if (!box) return;
+        if (!msg) {
+          box.className = 'lg-alert';
+          box.textContent = '';
+          return;
+        }
+        box.className = 'lg-alert ' + (type === 'info' ? 'info' : 'error');
+        box.textContent = msg;
+      }
+
+      function setView(mode) {
+        var resumeBox = el('lgResumeBox');
+        var loginForm = el('lgLoginForm');
+        var setupForm = el('lgSetupForm');
+        var sub = el('lgCardSub');
+        if (resumeBox) resumeBox.style.display = mode === 'resume' ? 'block' : 'none';
+        if (loginForm) loginForm.style.display = mode === 'login' ? 'block' : 'none';
+        if (setupForm) setupForm.style.display = mode === 'setup' ? 'block' : 'none';
+        if (sub) {
+          sub.textContent = mode === 'setup'
+            ? 'Verify your registered mobile number to create your 4–6 digit PIN'
+            : (mode === 'resume'
+              ? 'Verifying your 12-hour employee session'
+              : 'Sign in with your Employee Code & 4–6 digit PIN');
+        }
+      }
+
+      function stripNonDigits(inp) {
+        if (!inp) return;
+        inp.addEventListener('input', function () {
+          var clean = inp.value.replace(/\D/g, '');
+          if (inp.value !== clean) inp.value = clean;
+        });
+      }
+
+      function sanitizeScriptText(code) {
+        var src = String(code || '');
+        // If any unrendered Apps Script template tags remain inside script text, comment/neutralize them
+        return src.replace(/<\?!=?[\s\S]*?\?>/g, 'null');
+      }
+
+      function runScriptsSequentially(scripts, idx) {
+        if (!scripts || idx >= scripts.length) return;
+        var orig = scripts[idx];
+        var next = function () { runScriptsSequentially(scripts, idx + 1); };
+        var s = document.createElement('script');
+
+        if (orig.src) {
+          s.src = orig.src;
+          if (orig.type) s.type = orig.type;
+          s.onload = next;
+          s.onerror = function (e) {
+            console.error('[KYPAS Portal] Script load failed:', orig.src, e);
+            next();
+          };
+          document.body.appendChild(s);
+        } else {
+          s.textContent = sanitizeScriptText(orig.textContent || '');
+          document.body.appendChild(s);
+          next();
+        }
+      }
+
+      function mountPortalHtml(portalHtml) {
+        if (!portalHtml) {
+          setView('login');
+          showAlert('Portal payload was empty. Please try signing in again.', 'error');
+          return;
+        }
+
+        var parser = new DOMParser();
+        var doc = parser.parseFromString(portalHtml, 'text/html');
+        if (doc.title) document.title = doc.title;
+
+        // Collect all scripts in exact document order before inserting HTML
+        var headScripts = Array.prototype.slice.call(doc.head.querySelectorAll('script'));
+        var bodyScripts = Array.prototype.slice.call(doc.body.querySelectorAll('script'));
+        var allScripts = headScripts.concat(bodyScripts).map(function (node) {
+          var info = {
+            src: node.getAttribute('src') || '',
+            async: node.hasAttribute('async'),
+            textContent: node.textContent || ''
+          };
+          if (node.parentNode) node.parentNode.removeChild(node);
+          return info;
+        });
+
+        // Remove login-only head nodes and replace with portal <style>/<link> tags
+        var loginHeadNodes = document.head.querySelectorAll('[data-login-head="1"], style');
+        for (var i = 0; i < loginHeadNodes.length; i++) {
+          if (loginHeadNodes[i].parentNode) {
+            loginHeadNodes[i].parentNode.removeChild(loginHeadNodes[i]);
+          }
+        }
+
+        var headStyles = doc.head.querySelectorAll('style, link[rel="stylesheet"]');
+        for (var j = 0; j < headStyles.length; j++) {
+          document.head.appendChild(document.importNode(headStyles[j], true));
+        }
+
+        document.body.className = doc.body.className || '';
+        document.body.innerHTML = doc.body.innerHTML;
+
+        runScriptsSequentially(allScripts, 0);
+      }
+
+      function handleAuthSuccess(res) {
+        saveStoredSession(res);
+        try {
+          if (typeof window.localStorage !== 'undefined' && res.empCode) {
+            window.localStorage.setItem('KYPAS_LAST_EMPCODE', String(res.empCode).toUpperCase());
+          }
+        } catch (e) {}
+        mountPortalHtml(res.portalHtml);
+      }
+
+      var _kypasRedirecting = false;
+
+      function teardownActivePortalTimers() {
+        if (typeof window.kypasTeardownPortal === 'function') {
+          try { window.kypasTeardownPortal(); } catch (e) {}
+        }
+      }
+
+      function reloadToLoginScreen(reasonMsg) {
+        if (_kypasRedirecting) return;
+        _kypasRedirecting = true;
+        teardownActivePortalTimers();
+        var currentCode = (window.__KYPAS_INIT__ && window.__KYPAS_INIT__.currentUser && window.__KYPAS_INIT__.currentUser.employee_code) || '';
+        clearStoredSession(currentCode);
+        if (reasonMsg) {
+          try {
+            window.sessionStorage.setItem('KYPAS_LOGOUT_NOTICE', reasonMsg);
+          } catch (e) {}
+        }
+        var baseUrl = (window.__KYPAS_INIT__ && window.__KYPAS_INIT__.webAppUrl) ||
+          (LOGIN_INIT && LOGIN_INIT.webAppUrl) ||
+          window.location.href.split('?')[0];
+        var sep = baseUrl.indexOf('?') === -1 ? '?' : '&';
+        var nextUrl = currentCode ? (baseUrl + sep + 'emp=' + encodeURIComponent(currentCode)) : baseUrl;
+        window.top.location.href = nextUrl;
+      }
+
+      // Global helpers accessible from every authenticated portal
+      window.kypasGetSessionToken = getSessionToken;
+
+      window.kypasLogout = function () {
+        teardownActivePortalTimers();
+        var tok = getSessionToken();
+        var currentCode = (window.__KYPAS_INIT__ && window.__KYPAS_INIT__.currentUser && window.__KYPAS_INIT__.currentUser.employee_code) || '';
+        clearStoredSession(currentCode);
+        if (tok && typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function () { reloadToLoginScreen('You have been signed out.'); })
+            .withFailureHandler(function () { reloadToLoginScreen('You have been signed out.'); })
+            .kypasLogoutSession(tok);
+        } else {
+          reloadToLoginScreen('You have been signed out.');
+        }
+      };
+
+      window.kypasHandleAuthError = function (errMsg) {
+        var str = String(errMsg || '');
+        if (str.indexOf('[AUTH_EXPIRED]') !== -1) {
+          reloadToLoginScreen(str.replace('[AUTH_EXPIRED]', '').trim() || 'Session expired. Please sign in again.');
+          return true;
+        }
+        return false;
+      };
+
+      window.KypasAuthUI = {
+        togglePinVisibility: function (inputId, btn) {
+          var inp = el(inputId);
+          if (!inp) return;
+          var isPwd = inp.type === 'password';
+          inp.type = isPwd ? 'text' : 'password';
+          if (btn) btn.textContent = isPwd ? 'Hide' : 'Show';
+        },
+        openSetupMode: function (empCodeOverride, infoMsg) {
+          var code = String(empCodeOverride || (el('lgEmpCode') && el('lgEmpCode').value) || '').trim().toUpperCase();
+          if (el('setupEmpCode')) el('setupEmpCode').value = code;
+          if (el('setupMobile')) el('setupMobile').value = '';
+          if (el('setupPin')) el('setupPin').value = '';
+          if (el('setupPinConfirm')) el('setupPinConfirm').value = '';
+          setView('setup');
+          showAlert(infoMsg || 'Enter your registered 10-digit mobile number to set up your 4–6 digit PIN.', 'info');
+          if (code && el('setupMobile')) el('setupMobile').focus();
+          else if (el('setupEmpCode')) el('setupEmpCode').focus();
+        },
+        backToSignIn: function () {
+          var code = String((el('setupEmpCode') && el('setupEmpCode').value) || '').trim().toUpperCase();
+          if (code && el('lgEmpCode')) el('lgEmpCode').value = code;
+          setView('login');
+          showAlert('', '');
+          if (el('lgPin')) el('lgPin').focus();
+        }
+      };
+
+      function submitSignIn(e) {
+        if (e) e.preventDefault();
+        var empCode = String((el('lgEmpCode') && el('lgEmpCode').value) || '').trim().toUpperCase();
+        var pin = String((el('lgPin') && el('lgPin').value) || '').trim();
+
+        if (!empCode) {
+          showAlert('Please enter your Employee Code.', 'error');
+          if (el('lgEmpCode')) el('lgEmpCode').focus();
+          return;
+        }
+
+        var btn = el('lgSubmitBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Signing in...'; }
+        showAlert('', '');
+
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
+            if (res && res.ok) {
+              handleAuthSuccess(res);
+              return;
+            }
+            if (res && res.needsPinSetup) {
+              if (!res.hasMobileOnFile) {
+                showAlert('No mobile number is registered for ' + (res.empCode || empCode) + '. Ask Management to set your initial PIN.', 'error');
+                return;
+              }
+              window.KypasAuthUI.openSetupMode(
+                res.empCode || empCode,
+                'Welcome ' + (res.fullName || empCode) + '! Verify your registered mobile number to create your 4–6 digit PIN.'
+              );
+              return;
+            }
+            showAlert((res && res.error) || 'Sign in failed. Check your Employee Code and PIN.', 'error');
+            if (el('lgPin')) { el('lgPin').value = ''; el('lgPin').focus(); }
+          })
+          .withFailureHandler(function (err) {
+            if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
+            showAlert('Sign in error: ' + (err && err.message ? err.message : String(err)), 'error');
+          })
+          .kypasAuthenticateAndBoot({
+            mode: 'pin',
+            empCode: empCode,
+            pin: pin,
+            deepLink: LOGIN_INIT.deepLink || {}
+          });
+      }
+
+      function submitPinSetup(e) {
+        if (e) e.preventDefault();
+        var empCode = String((el('setupEmpCode') && el('setupEmpCode').value) || '').trim().toUpperCase();
+        var mobile = String((el('setupMobile') && el('setupMobile').value) || '').trim();
+        var pin = String((el('setupPin') && el('setupPin').value) || '').trim();
+        var confirmPin = String((el('setupPinConfirm') && el('setupPinConfirm').value) || '').trim();
+
+        if (!empCode) { showAlert('Employee Code is required.', 'error'); return; }
+        if (mobile.replace(/\D/g, '').length < 10) {
+          showAlert('Enter your registered 10-digit mobile number.', 'error');
+          if (el('setupMobile')) el('setupMobile').focus();
+          return;
+        }
+        if (!/^\d{4,6}$/.test(pin)) {
+          showAlert('PIN must be 4 to 6 numeric digits.', 'error');
+          if (el('setupPin')) el('setupPin').focus();
+          return;
+        }
+        if (pin !== confirmPin) {
+          showAlert('PIN and Confirm PIN do not match.', 'error');
+          if (el('setupPinConfirm')) el('setupPinConfirm').focus();
+          return;
+        }
+
+        var btn = el('setupSubmitBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Activating PIN...'; }
+        showAlert('', '');
+
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (btn) { btn.disabled = false; btn.textContent = 'Activate PIN & Sign In'; }
+            if (res && res.ok) {
+              handleAuthSuccess(res);
+              return;
+            }
+            showAlert((res && res.error) || 'Could not set up PIN.', 'error');
+          })
+          .withFailureHandler(function (err) {
+            if (btn) { btn.disabled = false; btn.textContent = 'Activate PIN & Sign In'; }
+            showAlert('Setup error: ' + (err && err.message ? err.message : String(err)), 'error');
+          })
+          .kypasSetupFirstPin({
+            empCode: empCode,
+            mobile: mobile,
+            pin: pin,
+            confirmPin: confirmPin,
+            deepLink: LOGIN_INIT.deepLink || {}
+          });
+      }
+
+      function bootstrap() {
+        if (el('lgAppTitle') && LOGIN_INIT.appTitle) {
+          el('lgAppTitle').textContent = LOGIN_INIT.appTitle;
+        }
+
+        stripNonDigits(el('lgPin'));
+        stripNonDigits(el('setupPin'));
+        stripNonDigits(el('setupPinConfirm'));
+        stripNonDigits(el('setupMobile'));
+
+        if (el('lgLoginForm')) el('lgLoginForm').addEventListener('submit', submitSignIn);
+        if (el('lgSetupForm')) el('lgSetupForm').addEventListener('submit', submitPinSetup);
+
+        var urlEmp = String(LOGIN_INIT.urlEmp || '').trim().toUpperCase();
+        var lastCode = '';
+        try {
+          lastCode = window.localStorage.getItem('KYPAS_LAST_EMPCODE') || '';
+        } catch (e) {}
+
+        var notice = '';
+        try {
+          notice = window.sessionStorage.getItem('KYPAS_LOGOUT_NOTICE') || '';
+          if (notice) window.sessionStorage.removeItem('KYPAS_LOGOUT_NOTICE');
+        } catch (e) {}
+
+        var stored = readStoredSession();
+        if (stored && stored.token && (!urlEmp || urlEmp === String(stored.empCode || '').toUpperCase())) {
+          setView('resume');
+          if (el('lgResumeTitle') && stored.empCode) {
+            el('lgResumeTitle').textContent = 'Resuming session for ' + stored.empCode + '...';
+          }
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (res && res.ok) {
+                handleAuthSuccess(res);
+                return;
+              }
+              clearStoredSession();
+              setView('login');
+              var prefill = (res && res.prefillEmpCode) || urlEmp || stored.empCode || lastCode;
+              if (el('lgEmpCode') && prefill) el('lgEmpCode').value = prefill;
+              if (res && res.error) showAlert(res.error, 'error');
+              if (el('lgPin')) el('lgPin').focus();
+            })
+            .withFailureHandler(function () {
+              clearStoredSession();
+              setView('login');
+              if (el('lgEmpCode')) el('lgEmpCode').value = urlEmp || stored.empCode || lastCode;
+            })
+            .kypasAuthenticateAndBoot({
+              mode: 'token',
+              token: stored.token,
+              urlEmp: urlEmp,
+              deepLink: LOGIN_INIT.deepLink || {}
+            });
+          return;
+        }
+
+        setView('login');
+        var prefillCode = urlEmp || lastCode;
+        if (el('lgEmpCode') && prefillCode) {
+          el('lgEmpCode').value = prefillCode;
+          if (el('lgPin')) el('lgPin').focus();
+        } else if (el('lgEmpCode')) {
+          el('lgEmpCode').focus();
+        }
+        if (notice) {
+          showAlert(notice, 'info');
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootstrap);
+      } else {
+        bootstrap();
+      }
+    })();
+  </script>
+</body>
+</html>
