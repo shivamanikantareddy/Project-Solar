@@ -5,10 +5,13 @@ import {
 } from '../lib/auth.js';
 import {
   getManagerDashboardSnapshot,
+  getManagerEmployeeReport,
   getManagerPipelineLeads,
   getManagerPeriodAnalytics,
   getManagerGovernanceData,
   getManagerAssignedTasks,
+  managerCreateLead,
+  getManagerLeadDetail,
   syncManagerPortalData
 } from '../lib/manager.js';
 
@@ -17,10 +20,13 @@ const RPC_HANDLERS = {
   kypasSetupFirstPin,
   kypasLogoutSession,
   getManagerDashboardSnapshot,
+  getManagerEmployeeReport,
   getManagerPipelineLeads,
   getManagerPeriodAnalytics,
   getManagerGovernanceData,
   getManagerAssignedTasks,
+  managerCreateLead,
+  getManagerLeadDetail,
   syncManagerPortalData
 };
 

@@ -167,8 +167,9 @@
   function formatSyncClockLabel(rawClock) {
     var clean = String(rawClock || '').trim();
     if (!clean) return 'Synced IST';
-    var hhmm = clean.length >= 5 ? clean.slice(0, 5) : clean;
-    return 'Synced ' + hhmm + ' IST';
+    var match = clean.match(/(?:^|[\sT])(\d{2}):(\d{2})(?::\d{2})?/);
+    if (!match) return 'Synced IST';
+    return 'Synced ' + match[1] + ':' + match[2] + ' IST';
   }
 
   function renderStatDelta(deltaObj) {
@@ -513,6 +514,33 @@
     var d = parseInt(parts[2], 10);
     if (isNaN(y) || isNaN(m) || isNaN(d)) return ymd;
     return ('00' + d).slice(-2) + ' ' + (MONTH_NAMES_SHORT[m - 1] || '') + ' ' + y;
+  }
+
+  function formatGeneratedAtIst(timestamp) {
+    var match = String(timestamp || '').trim().match(
+      /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::\d{2})?$/
+    );
+    if (!match) return timestamp || '';
+
+    var year = Number(match[1]);
+    var month = Number(match[2]);
+    var day = Number(match[3]);
+    var hour = Number(match[4]);
+    var minute = Number(match[5]);
+    var parsedDate = new Date(Date.UTC(year, month - 1, day));
+    if (
+      month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 ||
+      parsedDate.getUTCFullYear() !== year ||
+      parsedDate.getUTCMonth() !== month - 1 ||
+      parsedDate.getUTCDate() !== day
+    ) {
+      return timestamp;
+    }
+
+    var hour12 = hour % 12 || 12;
+    var period = hour < 12 ? 'AM' : 'PM';
+    return formatIstDisplayDate(match[1] + '-' + match[2] + '-' + match[3]) +
+      ', ' + ('00' + hour12).slice(-2) + ':' + ('00' + minute).slice(-2) + ' ' + period + ' IST';
   }
 
   function extractDriveFileIdClient(urlStr) {
@@ -1819,8 +1847,11 @@
     if (el('subCountArch')) el('subCountArch').textContent = STATE.governanceLoaded ? String(arch.length) : '…';
 
     if (el('mgrLastBackupBadge')) {
-      el('mgrLastBackupBadge').textContent = payload.lastBackupIST
-        ? ('Last Backup: ' + payload.lastBackupIST)
+      var lastBackupIST = String(payload.lastBackupIST || '').trim();
+      var hasRecordedBackup = lastBackupIST &&
+        !/^(?:not recorded|n\/a|unknown|none|null|undefined)$/i.test(lastBackupIST);
+      el('mgrLastBackupBadge').textContent = hasRecordedBackup
+        ? ('Last Backup: ' + lastBackupIST)
         : 'Auto-Backup: Daily 2:00 AM IST';
     }
     if (payload.serverClockIST) {
@@ -2489,6 +2520,18 @@
         matchedLeads = leads.filter(function (l) { return ['Negotiation', 'Won'].indexOf(l.lead_status) !== -1; });
         subtitle = matchedLeads.length + ' lead(s) in Negotiation or Won';
         pipelinePreset = { status: 'Negotiation' };
+      } else if (spec.key === 'other') {
+        var groupedStages = ['new', 'contacted', 'follow up', 'interested', 'site visit scheduled', 'quotation required', 'design required', 'quote / design required', 'negotiation', 'won', 'lost'];
+        title = 'Stage Group: Other Active Stages';
+        matchedLeads = leads.filter(function (l) {
+          var stage = String(l.lead_status || 'New').trim().toLowerCase()
+            .replace(/[_-]+/g, ' ')
+            .replace(/\s*\/\s*/g, ' / ')
+            .replace(/\s+/g, ' ');
+          return groupedStages.indexOf(stage) === -1;
+        });
+        subtitle = matchedLeads.length + ' lead(s) in custom stages';
+        pipelinePreset = {};
       }
     } else if (spec.type === 'bottleneck') {
       var staleCutoff = Date.now() - (48 * 3600000);
@@ -2718,7 +2761,7 @@
     var counts = {};
 
     allLeads.forEach(function (ld) {
-      var st = ld.lead_status || 'New';
+      var st = String(ld.lead_status || 'New').trim() || 'New';
       counts[st] = (counts[st] || 0) + 1;
     });
 
@@ -2982,8 +3025,30 @@
       if (lead.followup_badge === 'Overdue') alertBadge = '<span class="s-badge s-badge-crimson">Overdue</span>';
       else if (lead.followup_badge === 'Due Today') alertBadge = '<span class="s-badge s-badge-amber">Due Today</span>';
 
-      var stageCls = lead.lead_status === 'Won' ? 's-badge-green' :
-        (lead.lead_status === 'Lost' ? 's-badge-crimson' : 's-badge-blue');
+      var stage = String(lead.lead_status || 'New').trim() || 'New';
+      var stageClassByStatus = {
+        new: 's-badge-slate',
+        contacted: 's-badge-blue',
+        'follow-up': 's-badge-amber',
+        interested: 's-badge-blue',
+        'site visit scheduled': 's-badge-indigo',
+        'quotation required': 's-badge-indigo',
+        'design required': 's-badge-indigo',
+        'quote / design required': 's-badge-indigo',
+        negotiation: 's-badge-indigo',
+        won: 's-badge-green',
+        lost: 's-badge-crimson'
+      };
+      var stageCls = stageClassByStatus[stage.toLowerCase()] || 's-badge-blue';
+      var followupVisitHtml = [
+        lead.next_followup_at
+          ? '<div><strong>Follow-up:</strong> ' + esc(lead.next_followup_at) + '</div>'
+          : '',
+        lead.site_visit_at
+          ? '<div><strong>Visit:</strong> ' + esc(lead.site_visit_at) + '</div>'
+          : ''
+      ].filter(Boolean).join('');
+      if (!followupVisitHtml) followupVisitHtml = '-';
 
       var chipFragments = [];
       (lead.handovers || []).forEach(function (h) {
@@ -3021,9 +3086,9 @@
         '<td><strong>' + esc(lead.lead_code) + '</strong><div style="font-size:11.5px;color:#64748B;">' + esc(lead.lead_source || 'Direct') + '</div></td>' +
         '<td><strong>' + esc(lead.customer_name) + '</strong><div style="font-size:12px;color:#475569;">' + esc(lead.mobile_number) + ' • ' + esc(lead.location) + '</div></td>' +
         '<td class="tabular-nums"><strong>' + esc(lead.system_capacity_kw || 0) + ' kW</strong>' + capSubHtml + '</td>' +
-        '<td><span class="s-badge ' + stageCls + '">' + esc(lead.lead_status) + '</span></td>' +
+        '<td><span class="s-badge ' + stageCls + '">' + esc(stage) + '</span></td>' +
         '<td><div style="font-size:12px;">TC: <strong>' + esc(lead.telecaller_name) + '</strong></div><div style="font-size:12px;">Sales: <strong>' + esc(lead.sales_name) + '</strong></div></td>' +
-        '<td><div style="font-size:12px;">' + esc(lead.next_followup_at || lead.site_visit_at || '-') + '</div>' + alertBadge + '</td>' +
+        '<td><div style="font-size:12px;">' + followupVisitHtml + '</div>' + alertBadge + '</td>' +
         '<td>' + desksAndSurveyHtml + '</td>' +
         '<td><button type="button" class="mgr-btn" data-open-lead="' + esc(lead.id) + '">Manage</button></td>' +
       '</tr>';
@@ -5254,10 +5319,10 @@
           el('mgrReportHeading').textContent = 'Individual Performance Report — ' + emp.full_name + ' (' + emp.employee_code + ')';
         }
         if (el('mgrReportSubheading')) {
-          el('mgrReportSubheading').textContent = formatRoleLabel(emp.role) + ' • Period: ' + (period.label || 'IST') + ' • Generated: ' + (res.generatedAtIST || '');
+          el('mgrReportSubheading').textContent = formatRoleLabel(emp.role) + ' • Period: ' + (period.label || 'IST') + ' • Generated: ' + formatGeneratedAtIst(res.generatedAtIST);
         }
         if (el('mgrPrintMetaStamp')) {
-          el('mgrPrintMetaStamp').textContent = emp.full_name + ' (' + emp.employee_code + ') • ' + (period.label || 'IST') + ' • ' + (res.generatedAtIST || '');
+          el('mgrPrintMetaStamp').textContent = emp.full_name + ' (' + emp.employee_code + ') • ' + (period.label || 'IST') + ' • ' + formatGeneratedAtIst(res.generatedAtIST);
         }
 
         var html =
@@ -5358,6 +5423,9 @@
           if (isDesk) {
             html += '<h3 style="font-size:14.5px;font-weight:800;margin:16px 0 8px;">Assigned Desk Deliverables (' + (res.tasks || []).length + ')</h3>' +
               buildTasksDrilldownHtml(res.tasks || []);
+            var unassignedTasks = Array.isArray(res.unassignedTasks) ? res.unassignedTasks : [];
+            html += '<h3 style="font-size:14.5px;font-weight:800;margin:16px 0 8px;">Unassigned ' + esc(formatRoleLabel(emp.role)) + ' Deliverables (' + unassignedTasks.length + ')</h3>' +
+              buildTasksDrilldownHtml(unassignedTasks);
           } else {
             html += '<h3 style="font-size:14.5px;font-weight:800;margin:16px 0 8px;">Owned Leads Portfolio (' + (res.leads || []).length + ')</h3>' +
               buildLeadsDrilldownHtml(res.leads || []);

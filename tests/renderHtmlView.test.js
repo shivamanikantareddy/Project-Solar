@@ -15,6 +15,9 @@ test('renders manager includes and exposes the boot payload as executable JavaSc
 
   assert.match(html, /window\.__KYPAS_INIT__ = \{"currentUser":\{"id":"employee-test"\},"text":"\\u003c\/script>/);
   assert.match(html, /window\.__kypasRenderManagerCharts/);
+  assert.match(html, /id="btnOpenAssignTaskPanel"/);
+  assert.match(html, /id="btnRunBackupNow"/);
+  assert.match(html, /id="btnOpenAddEmpPanel"/);
   assert.doesNotMatch(html, /<\?!=\s*include\(['"]JS_Manager['"]/);
   assert.doesNotMatch(html, /<\?(?:!=|=)\s*INIT_JSON\s*\?>/);
 });
