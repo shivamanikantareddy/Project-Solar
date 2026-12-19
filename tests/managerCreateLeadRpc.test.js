@@ -77,3 +77,27 @@ test('getManagerEmployeeReport is registered and requires a manager session', as
   assert.match(responseBody.error, /session has expired/i);
   assert.doesNotMatch(responseBody.error, /unknown rpc method/i);
 });
+
+test('saveManagerEmployee is registered and requires a manager session', async () => {
+  let statusCode = 0;
+  let responseBody;
+  const response = {
+    status(code) {
+      statusCode = code;
+      return this;
+    },
+    json(body) {
+      responseBody = body;
+      return this;
+    }
+  };
+
+  await rpcHandler({
+    method: 'POST',
+    body: { fn: 'saveManagerEmployee', args: [{ full_name: 'Employee', role: 'telecaller' }, '', ''] }
+  }, response);
+
+  assert.equal(statusCode, 500);
+  assert.match(responseBody.error, /session has expired/i);
+  assert.doesNotMatch(responseBody.error, /unknown rpc method/i);
+});

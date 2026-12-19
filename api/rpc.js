@@ -11,9 +11,44 @@ import {
   getManagerGovernanceData,
   getManagerAssignedTasks,
   managerCreateLead,
+  saveManagerEmployee,
   getManagerLeadDetail,
   syncManagerPortalData
 } from '../lib/manager.js';
+import {
+  getTelecallerInitialPayload,
+  syncTelecallerPortalData,
+  telecallerUpdateAssignedTask,
+  telecallerTransferLead,
+  telecallerLogCall,
+  telecallerCreateLead,
+  telecallerUpdateLead,
+  telecallerArchiveLead,
+  telecallerBulkImport,
+  telecallerRequalifyLead,
+  telecallerUpdateDisqualifiedLead
+} from '../lib/telecaller.js';
+import {
+  getSalesFastPayload,
+  syncSalesPortalData,
+  getSalesLeadLogs,
+  salesUpdateAssignedTask,
+  updateSalesInlineLoanStatus,
+  approveAndSendSalesDeliverable,
+  reassignSalesDeliverableTask,
+  submitSalesSiteSurvey,
+  attachSalesSurveyMedia,
+  updateSalesDealAndLoan,
+  updateSalesLeadDetails,
+  archiveSalesLead,
+  createSalesFieldLead
+} from '../lib/sales.js';
+import {
+  getEngineeringInitialPayload,
+  syncEngineeringPortalData,
+  updateEngineeringAssignedTaskStatus,
+  updateEngineeringDeliverable
+} from '../lib/engineering.js';
 
 const RPC_HANDLERS = {
   kypasAuthenticateAndBoot,
@@ -26,8 +61,37 @@ const RPC_HANDLERS = {
   getManagerGovernanceData,
   getManagerAssignedTasks,
   managerCreateLead,
+  saveManagerEmployee,
   getManagerLeadDetail,
-  syncManagerPortalData
+  syncManagerPortalData,
+  getTelecallerInitialPayload,
+  syncTelecallerPortalData,
+  telecallerUpdateAssignedTask,
+  telecallerTransferLead,
+  telecallerLogCall,
+  telecallerCreateLead,
+  telecallerUpdateLead,
+  telecallerArchiveLead,
+  telecallerBulkImport,
+  telecallerRequalifyLead,
+  telecallerUpdateDisqualifiedLead,
+  getSalesFastPayload,
+  syncSalesPortalData,
+  getSalesLeadLogs,
+  salesUpdateAssignedTask,
+  updateSalesInlineLoanStatus,
+  approveAndSendSalesDeliverable,
+  reassignSalesDeliverableTask,
+  submitSalesSiteSurvey,
+  attachSalesSurveyMedia,
+  updateSalesDealAndLoan,
+  updateSalesLeadDetails,
+  archiveSalesLead,
+  createSalesFieldLead,
+  getEngineeringInitialPayload,
+  syncEngineeringPortalData,
+  updateEngineeringAssignedTaskStatus,
+  updateEngineeringDeliverable
 };
 
 export default async function handler(req, res) {

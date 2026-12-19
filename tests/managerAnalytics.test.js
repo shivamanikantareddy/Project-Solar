@@ -134,6 +134,44 @@ test('includes standard lead sources even when they have no leads', () => {
   assert.equal(result.sources.find((source) => source.source === 'Customer Referral').count, 0);
 });
 
+test('telecaller transfers do not inflate call KPIs', () => {
+  const createdAt = new Date().toISOString();
+  const result = computeAnalytics(
+    [{
+      id: 'lead-1',
+      assigned_telecaller_id: 'tc-1',
+      lead_status: 'Interested',
+      created_at: createdAt
+    }],
+    [],
+    [],
+    [],
+    [{ id: 'tc-1', full_name: 'Telecaller One', role: 'telecaller' }],
+    [
+      {
+        employee_id: 'tc-1',
+        interaction_type: 'Call',
+        outcome: 'Connected - Interested',
+        new_status: 'Interested',
+        created_at: createdAt
+      },
+      {
+        employee_id: 'tc-1',
+        interaction_type: 'Transfer',
+        outcome: 'Transferred to another telecaller',
+        new_status: '',
+        created_at: createdAt
+      }
+    ],
+    'all',
+    0
+  );
+
+  const telecaller = result.scorecards.find((scorecard) => scorecard.role === 'telecaller');
+  assert.equal(telecaller.callsLogged, 1);
+  assert.equal(telecaller.connectedCalls, 1);
+});
+
 test('groups dashboard leads into the four work queues and includes won in the total', () => {
   const statuses = [
     ...Array(4).fill('New'),

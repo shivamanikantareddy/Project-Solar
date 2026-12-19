@@ -4,8 +4,9 @@ import { test } from 'node:test';
 process.env.SUPABASE_URL ||= 'http://127.0.0.1:54321';
 process.env.SUPABASE_SERVICE_ROLE_KEY ||= 'test-service-role-key';
 
-const { enrichManagerLeadOwners, getManagerLeadStatuses } = await import('../lib/manager.js');
+const { enrichManagerLeadOwners, getManagerLeadStatuses, sanitizeManagerEmployee } = await import('../lib/manager.js');
 const { sortEmployeesByCode } = await import('../lib/db.js');
+const { sanitizeEmployee } = await import('../lib/auth.js');
 
 test('enriches pipeline owners from employee IDs and labels unassigned roles', () => {
   const leads = [
@@ -63,4 +64,18 @@ test('sorts employees by natural employee-code order without mutating input', ()
     ['KYPA8', 'KYPA9', 'KYPA12', 'KYPA16', 'No Code']
   );
   assert.equal(employees[0].employee_code, 'KYPA16');
+});
+
+test('exposes stored PIN only in manager employee data', () => {
+  const employee = {
+    id: 'employee-1',
+    pin_display: '4821',
+    pin_hash: 'secret-hash',
+    pin_salt: 'secret-salt'
+  };
+
+  assert.equal(sanitizeManagerEmployee(employee).pin_display, '4821');
+  assert.equal('pin_hash' in sanitizeManagerEmployee(employee), false);
+  assert.equal('pin_salt' in sanitizeManagerEmployee(employee), false);
+  assert.equal('pin_display' in sanitizeEmployee(employee), false);
 });

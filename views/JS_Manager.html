@@ -286,7 +286,11 @@
         leads: slimLeads,
         surveys: Array.isArray(payload.surveys) ? payload.surveys : [],
         handovers: Array.isArray(payload.handovers) ? payload.handovers : [],
-        employees: Array.isArray(payload.employees) ? payload.employees : [],
+        employees: Array.isArray(payload.employees) ? payload.employees.map(function (employee) {
+          var cachedEmployee = Object.assign({}, employee);
+          delete cachedEmployee.pin_display;
+          return cachedEmployee;
+        }) : [],
         statuses: Array.isArray(payload.statuses) ? payload.statuses : [],
         roles: Array.isArray(payload.roles) ? payload.roles : []
       };
@@ -3926,6 +3930,9 @@
 
     tbody.innerHTML = emps.length ? emps.map(function (emp) {
       var portalUrl = (STATE.webAppUrl || window.location.href.split('?')[0]) + '?emp=' + encodeURIComponent(emp.employee_code);
+      var portalLabel = String(emp.role || '').toLowerCase() === 'telecaller'
+        ? 'Open Telecaller Portal ↗'
+        : 'Open Portal ↗';
       var statusBadge = emp.is_active
         ? '<span class="s-badge s-badge-green">Active</span>'
         : '<span class="s-badge s-badge-crimson">Inactive</span>';
@@ -3940,7 +3947,7 @@
         '<td>' + statusBadge + pinBadge + '</td>' +
         '<td>' +
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-            '<a href="' + esc(portalUrl) + '" target="_blank" rel="noopener noreferrer" class="mgr-btn mgr-btn-primary" style="height:29px;padding:0 10px;text-decoration:none;font-size:12px;" title="' + esc(portalUrl) + '">Open Portal ↗</a>' +
+            '<a href="' + esc(portalUrl) + '" target="_blank" rel="noopener noreferrer" class="mgr-btn mgr-btn-primary" style="height:29px;padding:0 10px;text-decoration:none;font-size:12px;" title="' + esc(portalUrl) + '">' + portalLabel + '</a>' +
             '<button type="button" class="mgr-btn" style="height:29px;padding:0 9px;" data-copy-url="' + esc(portalUrl) + '">Copy URL</button>' +
           '</div>' +
         '</td>' +
@@ -4367,7 +4374,14 @@
         if (handleAuthGuard(err)) return;
         showToast('Error: ' + (err && err.message ? err.message : err));
       })
-      .saveManagerEmployee(payload, STATE.currentUser.id || '', getSessionToken());
+      .saveManagerEmployee(
+        payload,
+        STATE.currentUser.id || '',
+        getSessionToken(),
+        STATE.granularity,
+        STATE.periodOffset,
+        STATE.governanceLoaded
+      );
   }
 
   function toggleEmployeeActive(empId) {
@@ -4394,7 +4408,7 @@
         id: emp.id, employee_code: emp.employee_code, full_name: emp.full_name,
         role: emp.role, mobile_number: emp.mobile_number, email: emp.email,
         assigned_territories: emp.assigned_territories, is_active: !emp.is_active
-      }, STATE.currentUser.id || '', getSessionToken());
+      }, STATE.currentUser.id || '', getSessionToken(), STATE.granularity, STATE.periodOffset, STATE.governanceLoaded);
   }
 
   /* ==========================================================================

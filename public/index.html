@@ -744,7 +744,8 @@
         if (el('lgLoginForm')) el('lgLoginForm').addEventListener('submit', submitSignIn);
         if (el('lgSetupForm')) el('lgSetupForm').addEventListener('submit', submitPinSetup);
 
-        var urlEmp = String(LOGIN_INIT.urlEmp || '').trim().toUpperCase();
+        var queryEmp = new URLSearchParams(window.location.search).get('emp') || '';
+        var urlEmp = String(LOGIN_INIT.urlEmp || queryEmp).trim().toUpperCase();
         var lastCode = '';
         try {
           lastCode = window.localStorage.getItem('KYPAS_LAST_EMPCODE') || '';

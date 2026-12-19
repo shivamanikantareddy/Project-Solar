@@ -3,7 +3,7 @@
  * ============================================================================
  * KYPAS SOLAR v2.2 — SALES EXECUTIVE PORTAL CLIENT LOGIC (JS_Sales.html)
  * PART 1 OF 2: State, Notification Bell, Calm KPIs, Clean Short Deliverable Labels,
- *              Direct Google Drive Video Link, Clean Approve & Reassign Trigger
+ *              Direct Media Links, Clean Approve & Reassign Trigger
  * ============================================================================
  */
 
@@ -1226,7 +1226,7 @@ function renderSalesLeads() {
 /**
  * ============================================================================
  * KYPAS SOLAR v2.2 — SALES EXECUTIVE PORTAL CLIENT LOGIC (JS_Sales.html)
- * PART 2 OF 2: Clean Approve, Reassign/Revision, Direct Drive Site Media,
+ * PART 2 OF 2: Clean Approve, Reassign/Revision, Direct Site Media,
  *              Two-Phase Commit Survey (150 MB Resumable 360° Video) & Closed-Won
  * (Append directly below Part 1 inside JS_Sales.html)
  * ============================================================================
@@ -1412,7 +1412,7 @@ function openSiteDetailsModal(leadId) {
   }
   if (survey.video_url) {
     var direct360Href = toDirectDriveViewUrlSales(survey.video_url);
-    html += '<a class="media-link-card" href="' + escHtml(direct360Href) + '" target="_blank" rel="noopener"><span>🎥 360° Site Video</span><span class="media-link-tag">Open Drive</span></a>';
+    html += '<a class="media-link-card" href="' + escHtml(direct360Href) + '" target="_blank" rel="noopener"><span>🎥 360° Site Video</span><span class="media-link-tag">Open Media</span></a>';
   }
   if (survey.inverter_photo_url) {
     html += '<a class="media-link-card" href="' + escHtml(survey.inverter_photo_url) + '" target="_blank" rel="noopener"><span>1. Inverter Position</span><span class="media-link-tag">View Photo</span></a>';
@@ -1793,8 +1793,20 @@ function compressImageToBase64(file, maxDim, quality) {
         ctx.drawImage(img, 0, 0, w, h);
         var dataUrl = canvas.toDataURL('image/jpeg', quality);
         var base64Data = dataUrl.split(',')[1];
+        var previewScale = Math.min(1, 480 / Math.max(img.width, img.height));
+        var previewCanvas = document.createElement('canvas');
+        previewCanvas.width = Math.max(1, Math.round(img.width * previewScale));
+        previewCanvas.height = Math.max(1, Math.round(img.height * previewScale));
+        previewCanvas.getContext('2d').drawImage(img, 0, 0, previewCanvas.width, previewCanvas.height);
+        var previewImageBase64 = previewCanvas.toDataURL('image/jpeg', 0.65).split(',')[1];
         var cleanName = file.name.replace(/\.[^/.]+$/, '') + '.jpg';
-        resolve({ base64Data: base64Data, mimeType: 'image/jpeg', fileName: cleanName });
+        resolve({
+          base64Data: base64Data,
+          mimeType: 'image/jpeg',
+          fileName: cleanName,
+          lastModified: file.lastModified || 0,
+          previewImageBase64: previewImageBase64
+        });
       };
       img.onerror = function() { reject(new Error('Failed to decode image: ' + file.name)); };
       img.src = e.target.result;
@@ -1804,142 +1816,196 @@ function compressImageToBase64(file, maxDim, quality) {
   });
 }
 
-function readBinaryFileToBase64(file) {
+function captureVideoPreviewBase64(file) {
   return new Promise(function(resolve, reject) {
-    var reader = new FileReader();
-    reader.onload = function(e) {
-      var result = String(e.target.result || '');
-      var base64Data = result.indexOf(',') !== -1 ? result.split(',')[1] : result;
-      resolve({ base64Data: base64Data, mimeType: file.type || 'video/mp4', fileName: file.name });
+    var video = document.createElement('video');
+    var objectUrl = URL.createObjectURL(file);
+    var completed = false;
+
+    function finish(error, previewImageBase64) {
+      if (completed) return;
+      completed = true;
+      URL.revokeObjectURL(objectUrl);
+      video.removeAttribute('src');
+      video.load();
+      if (error) reject(error);
+      else resolve(previewImageBase64);
+    }
+
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    video.onloadeddata = function() {
+      try {
+        var width = video.videoWidth;
+        var height = video.videoHeight;
+        if (!width || !height) throw new Error('Video has no previewable frame.');
+        var scale = Math.min(1, 480 / Math.max(width, height));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        finish(null, canvas.toDataURL('image/jpeg', 0.65).split(',')[1]);
+      } catch (error) {
+        finish(error);
+      }
     };
-    reader.onerror = function() { reject(new Error('Failed to read video file: ' + file.name)); };
-    reader.readAsDataURL(file);
+    video.onerror = function() {
+      finish(new Error('The browser could not generate a preview frame for this video.'));
+    };
+    video.src = objectUrl;
+    video.load();
   });
 }
 
-function uploadSingleMediaAtomic(leadCode, customerName, mediaCategory, fileObj) {
-  return new Promise(function(resolve, reject) {
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (res && res.success) {
-          resolve(res);
-        } else {
-          handleSalesAuthGuard(res);
-          reject(new Error((res && res.error) || 'Drive upload failed for ' + fileObj.fileName));
-        }
-      })
-      .withFailureHandler(function(err) {
-        handleSalesAuthGuard(err);
-        reject(new Error(err && err.message ? err.message : String(err)));
-      })
-      .uploadSurveyMediaFile(leadCode, customerName, mediaCategory, fileObj, getSalesSessionToken());
+function base64MediaToBlob(fileObj) {
+  var raw = atob(fileObj.base64Data || '');
+  var bytes = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return new Blob([bytes], { type: fileObj.mimeType || 'image/jpeg' });
+}
+
+function parseMegaUploadResponse(response) {
+  return response.json().then(function(data) {
+    if (!response.ok || !data || !data.success) {
+      handleSalesAuthGuard(data);
+      var error = new Error((data && data.error) || 'MEGA upload request failed.');
+      error.status = response.status;
+      throw error;
+    }
+    return data;
   });
 }
 
-/**
- * Direct browser-to-Drive chunked resumable upload for 50-60s 360° site videos (up to 150 MB).
- * Streams 12 MB slices with automatic retry per chunk, bypassing Apps Script base64 limits.
- */
-function uploadVideoResumableToDrive(leadCode, customerName, videoFile, onProgressPct) {
-  return new Promise(function(resolve, reject) {
-    var mimeType = videoFile.type || 'video/mp4';
-    var totalSize = videoFile.size;
-    var chunkSize = 12 * 1024 * 1024; // 12 MB (multiple of 256 KB required by Drive v3)
+function postMegaUploadJson(action, body) {
+  return fetch('/api/mega-upload?action=' + encodeURIComponent(action), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  }).then(parseMegaUploadResponse);
+}
 
-    google.script.run
-      .withSuccessHandler(function(sessRes) {
-        if (!sessRes || !sessRes.success || !sessRes.sessions || !sessRes.sessions[0] || !sessRes.sessions[0].uploadUrl) {
-          handleSalesAuthGuard(sessRes);
-          reject(new Error((sessRes && sessRes.error) || 'Could not start resumable Drive video session.'));
-          return;
-        }
-        var uploadUrl = sessRes.sessions[0].uploadUrl;
-        var offset = 0;
+function uploadFileToMega(leadId, category, file, fileName, mimeType, lastModified, onProgressPct, previewImageBase64) {
+  var currentUserId = salesState.currentUser && salesState.currentUser.id;
+  var sessionToken = getSalesSessionToken();
+  var resumeKey = [
+    'kypas-mega-upload',
+    leadId,
+    category,
+    fileName,
+    file.size,
+    lastModified || 0
+  ].join(':');
+  var metadata = {
+    sessionToken: sessionToken,
+    currentUserId: currentUserId,
+    leadId: leadId,
+    category: category,
+    fileName: fileName,
+    mimeType: mimeType,
+    sizeBytes: file.size
+  };
 
-        function sendNextChunk(attempt) {
-          var end = Math.min(offset + chunkSize, totalSize);
-          var blobSlice = videoFile.slice(offset, end);
-          var xhr = new XMLHttpRequest();
-          xhr.open('PUT', uploadUrl, true);
-          xhr.setRequestHeader('Content-Type', mimeType);
-          xhr.setRequestHeader('Content-Range', 'bytes ' + offset + '-' + (end - 1) + '/' + totalSize);
-          xhr.timeout = 90000;
+  function startNewUpload() {
+    return postMegaUploadJson('begin', metadata).then(function(started) {
+      sessionStorage.setItem(resumeKey, started.uploadToken);
+      return started;
+    });
+  }
 
-          xhr.upload.onprogress = function(evt) {
-            if (evt.lengthComputable && typeof onProgressPct === 'function') {
-              var pct = Math.min(98, Math.round(((offset + evt.loaded) / totalSize) * 100));
-              onProgressPct(pct);
-            }
-          };
-
-          xhr.onload = function() {
-            if (xhr.status === 308) {
-              var rangeHdr = xhr.getResponseHeader('Range');
-              if (rangeHdr) {
-                var m = rangeHdr.match(/bytes=0-(\d+)/);
-                offset = m ? (Number(m[1]) + 1) : end;
-              } else {
-                offset = end;
-              }
-              sendNextChunk(1);
-            } else if (xhr.status >= 200 && xhr.status < 300) {
-              var driveId = '';
-              try {
-                var parsed = JSON.parse(xhr.responseText || '{}');
-                driveId = parsed.id || '';
-              } catch (e) {}
-              if (!driveId) {
-                reject(new Error('Drive upload finished without a file ID.'));
-                return;
-              }
-              if (typeof onProgressPct === 'function') onProgressPct(99);
-              google.script.run
-                .withSuccessHandler(function(finRes) {
-                  if (finRes && finRes.success && finRes.viewUrl) {
-                    if (typeof onProgressPct === 'function') onProgressPct(100);
-                    resolve(finRes);
-                  } else {
-                    handleSalesAuthGuard(finRes);
-                    reject(new Error((finRes && finRes.error) || 'Failed to finalize video permissions.'));
-                  }
-                })
-                .withFailureHandler(function(err) {
-                  handleSalesAuthGuard(err);
-                  reject(new Error(err && err.message ? err.message : String(err)));
-                })
-                .finalizeResumableMediaFile(driveId, getSalesSessionToken());
-            } else if ((xhr.status === 408 || xhr.status === 429 || xhr.status >= 500) && attempt < 3) {
-              setTimeout(function() { sendNextChunk(attempt + 1); }, 1500 * attempt);
-            } else {
-              reject(new Error('Drive video upload failed (HTTP ' + xhr.status + ').'));
-            }
-          };
-
-          xhr.onerror = xhr.ontimeout = function() {
-            if (attempt < 3) {
-              setTimeout(function() { sendNextChunk(attempt + 1); }, 1500 * attempt);
-            } else {
-              reject(new Error('Network interruption while uploading 360° video.'));
-            }
-          };
-
-          xhr.send(blobSlice);
-        }
-
-        sendNextChunk(1);
+  var savedToken = sessionStorage.getItem(resumeKey);
+  var startRequest = savedToken
+    ? postMegaUploadJson('resume', Object.assign({}, metadata, { uploadToken: savedToken }))
+      .catch(function(error) {
+        if ([400, 409, 410].indexOf(error.status) === -1) throw error;
+        sessionStorage.removeItem(resumeKey);
+        return startNewUpload();
       })
-      .withFailureHandler(function(err) {
-        handleSalesAuthGuard(err);
-        reject(new Error(err && err.message ? err.message : String(err)));
-      })
-      .createResumableUploadSessions(
-        leadCode,
-        'video_360',
-        [{ key: 'video_360', fileName: videoFile.name, mimeType: mimeType, sizeBytes: totalSize, customerName: customerName }],
-        window.location.origin,
-        getSalesSessionToken()
-      );
+    : startNewUpload();
+
+  return startRequest.then(function(started) {
+    var uploadToken = started.uploadToken;
+    var chunkSize = Number(started.chunkSize);
+    var offset = Number(started.uploadedBytes || 0);
+
+    function finalizeUpload() {
+      var finalizePayload = {
+        uploadToken: uploadToken,
+        sessionToken: sessionToken,
+        currentUserId: currentUserId
+      };
+      if (previewImageBase64) finalizePayload.previewImageBase64 = previewImageBase64;
+      return postMegaUploadJson('finalize', finalizePayload).then(function(finalized) {
+        sessionStorage.removeItem(resumeKey);
+        if (typeof onProgressPct === 'function') onProgressPct(100);
+        return finalized;
+      });
+    }
+
+    function uploadNextChunk() {
+      if (offset >= file.size) return finalizeUpload();
+      var end = Math.min(offset + chunkSize, file.size);
+      return fetch('/api/mega-upload?action=chunk', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-Upload-Session': uploadToken,
+          'X-Kypas-Session': sessionToken,
+          'X-Kypas-User-Id': String(currentUserId || '')
+        },
+        body: file.slice(offset, end)
+      }).then(parseMegaUploadResponse).catch(function(error) {
+        if (error.status !== 401 && error.status !== 403) {
+          sessionStorage.removeItem(resumeKey);
+        }
+        throw error;
+      }).then(function(result) {
+        uploadToken = result.uploadToken;
+        chunkSize = Number(result.chunkSize);
+        sessionStorage.setItem(resumeKey, uploadToken);
+        offset = Number(result.uploadedBytes);
+        if (typeof onProgressPct === 'function') {
+          onProgressPct(Math.min(99, Math.round((offset / file.size) * 99)));
+        }
+        if (result.complete) {
+          if (offset !== file.size) throw new Error('MEGA returned an invalid upload position.');
+          if (typeof onProgressPct === 'function') onProgressPct(99);
+          return finalizeUpload();
+        }
+        return uploadNextChunk();
+      });
+    }
+
+    if ((!chunkSize && offset < file.size) || !file.size) throw new Error('MEGA returned invalid upload settings.');
+    return uploadNextChunk();
   });
+}
+
+function uploadSingleMediaAtomic(leadId, mediaCategory, fileObj) {
+  var blob = base64MediaToBlob(fileObj);
+  return uploadFileToMega(
+    leadId,
+    mediaCategory,
+    blob,
+    fileObj.fileName,
+    fileObj.mimeType,
+    fileObj.lastModified,
+    null,
+    fileObj.previewImageBase64
+  );
+}
+
+function uploadVideoResumableToMega(leadId, videoFile, onProgressPct, previewImageBase64) {
+  return uploadFileToMega(
+    leadId,
+    'video_360',
+    videoFile,
+    videoFile.name,
+    videoFile.type || 'video/mp4',
+    videoFile.lastModified,
+    onProgressPct,
+    previewImageBase64
+  );
 }
 
 function runParallelUploadPool(jobs, concurrency, onJobDone) {
@@ -2092,32 +2158,48 @@ function handleSurveySubmit() {
       var mediaPatch = {};
       var uploadedOtherPhotos = [];
       var jobs = [];
+      var previewUnavailableCount = 0;
+      function recordPreviewStatus(uploadResult) {
+        if (!uploadResult || !uploadResult.previewReady) previewUnavailableCount++;
+      }
 
       if (selfieFile) {
         jobs.push(function() {
           return compressImageToBase64(selfieFile, 1280, 0.80).then(function(obj) {
-            return uploadSingleMediaAtomic(leadCode, customerName, 'selfie', obj).then(function(up) { mediaPatch.selfie_url = up.viewUrl; });
+            return uploadSingleMediaAtomic(leadId, 'selfie', obj).then(function(up) {
+              recordPreviewStatus(up);
+              mediaPatch.selfie_url = up.viewUrl;
+            });
           });
         });
       }
       if (invFile) {
         jobs.push(function() {
           return compressImageToBase64(invFile, 1280, 0.80).then(function(obj) {
-            return uploadSingleMediaAtomic(leadCode, customerName, 'inverter_photo', obj).then(function(up) { mediaPatch.inverter_photo_url = up.viewUrl; });
+            return uploadSingleMediaAtomic(leadId, 'inverter_photo', obj).then(function(up) {
+              recordPreviewStatus(up);
+              mediaPatch.inverter_photo_url = up.viewUrl;
+            });
           });
         });
       }
       if (earthFile) {
         jobs.push(function() {
           return compressImageToBase64(earthFile, 1280, 0.80).then(function(obj) {
-            return uploadSingleMediaAtomic(leadCode, customerName, 'earthing_photo', obj).then(function(up) { mediaPatch.earthing_photo_url = up.viewUrl; });
+            return uploadSingleMediaAtomic(leadId, 'earthing_photo', obj).then(function(up) {
+              recordPreviewStatus(up);
+              mediaPatch.earthing_photo_url = up.viewUrl;
+            });
           });
         });
       }
       if (dimFile) {
         jobs.push(function() {
           return compressImageToBase64(dimFile, 1280, 0.80).then(function(obj) {
-            return uploadSingleMediaAtomic(leadCode, customerName, 'dimensions_photo', obj).then(function(up) { mediaPatch.dimensions_photo_url = up.viewUrl; });
+            return uploadSingleMediaAtomic(leadId, 'dimensions_photo', obj).then(function(up) {
+              recordPreviewStatus(up);
+              mediaPatch.dimensions_photo_url = up.viewUrl;
+            });
           });
         });
       }
@@ -2125,41 +2207,57 @@ function handleSurveySubmit() {
         otherFiles.forEach(function(oFile) {
           jobs.push(function() {
             return compressImageToBase64(oFile, 1280, 0.80).then(function(obj) {
-              return uploadSingleMediaAtomic(leadCode, customerName, 'other_photo', obj).then(function(up) { uploadedOtherPhotos.push(up.viewUrl); });
+              return uploadSingleMediaAtomic(leadId, 'other_photo', obj).then(function(up) {
+                recordPreviewStatus(up);
+                uploadedOtherPhotos.push(up.viewUrl);
+              });
             });
           });
         });
       }
       if (video360File) {
         jobs.push(function() {
-          return uploadVideoResumableToDrive(leadCode, customerName, video360File, function(pct) {
-            setBackgroundUploadPill(true, 'Uploading 360° video (' + pct + '%)...');
-          }).then(function(up) {
-            mediaPatch.video_url = up.viewUrl;
+          return captureVideoPreviewBase64(video360File)
+            .catch(function() { return ''; })
+            .then(function(previewImageBase64) {
+              return uploadVideoResumableToMega(leadId, video360File, function(pct) {
+                setBackgroundUploadPill(true, 'Uploading 360° video (' + pct + '%)...');
+              }, previewImageBase64).then(function(up) {
+                recordPreviewStatus(up);
+                mediaPatch.video_url = up.viewUrl;
+              });
           });
         });
       }
 
       salesState.isUploadingSurvey = true;
       window.__KYPAS_UPLOADING__ = true;
-      setBackgroundUploadPill(true, 'Uploading Drive media (0/' + jobs.length + ')...');
+      setBackgroundUploadPill(true, 'Uploading MEGA media (0/' + jobs.length + ')...');
 
       runParallelUploadPool(jobs, 3, function(doneCount, totalCount) {
-        setBackgroundUploadPill(true, 'Uploading Drive media (' + doneCount + '/' + totalCount + ')...');
+        setBackgroundUploadPill(true, 'Uploading MEGA media (' + doneCount + '/' + totalCount + ')...');
       }).then(function(poolResults) {
         if (uploadedOtherPhotos.length > 0) {
           mediaPatch.other_photos = uploadedOtherPhotos;
         }
         var failedCount = poolResults.filter(function(r) { return !r || !r.ok; }).length;
+        var firstFailure = poolResults.find(function(r) { return r && !r.ok; });
+        var firstFailureReason = firstFailure && firstFailure.error && firstFailure.error.message
+          ? String(firstFailure.error.message).slice(0, 200)
+          : '';
         if (Object.keys(mediaPatch).length === 0) {
           salesState.isUploadingSurvey = false;
           window.__KYPAS_UPLOADING__ = false;
           setBackgroundUploadPill(false);
           flushQueuedSalesSync();
-          showSalesToast('Survey details were saved, but media uploads failed. Tap Update Survey to retry media.', true);
+          showSalesToast(
+            'Survey details were saved, but media uploads failed. ' +
+              (firstFailureReason ? 'Reason: ' + firstFailureReason : 'Tap Update Survey to retry media.'),
+            true
+          );
           return;
         }
-        setBackgroundUploadPill(true, 'Attaching Drive links to survey...');
+        setBackgroundUploadPill(true, 'Attaching MEGA links to survey...');
 
         google.script.run
           .withSuccessHandler(function(patchRes) {
@@ -2176,8 +2274,21 @@ function handleSurveySubmit() {
             applySalesDeltaMutation(patchRes);
             flushQueuedSalesSync();
 
-            if (failedCount > 0) showSalesToast('Survey saved, but ' + failedCount + ' media file(s) failed to upload.', true);
-            else showSalesToast('All site media & 360° video uploaded to Drive!');
+            if (failedCount > 0) {
+              showSalesToast(
+                'Survey saved, but ' + failedCount + ' media file(s) failed to upload.' +
+                  (firstFailureReason ? ' Reason: ' + firstFailureReason : ''),
+                true
+              );
+            }
+            else if (previewUnavailableCount > 0) {
+              showSalesToast(
+                'Media uploaded, but preview images could not be attached for ' +
+                  previewUnavailableCount + ' file(s).',
+                true
+              );
+            }
+            else showSalesToast('All site media & 360° video uploaded to MEGA!');
           })
           .withFailureHandler(function(err) {
             salesState.isUploadingSurvey = false;
@@ -2483,6 +2594,11 @@ function handleAddFieldLeadSubmit() {
       if (!res || !res.success) {
         if (handleSalesAuthGuard(res)) return;
         showSalesToast((res && res.error) || 'Could not create field lead.', true);
+        return;
+      }
+      if (res.disqualifiedLead) {
+        closeSalesModal('addFieldLeadModal');
+        showSalesToast('Lead disqualified: monthly electricity bill is below ₹500.', true);
         return;
       }
       if (res.lead && res.lead.id) salesState.expandedLeadIds[res.lead.id] = true;
